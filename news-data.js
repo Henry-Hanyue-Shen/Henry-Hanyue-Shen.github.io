@@ -432,6 +432,15 @@ window.PROFILE_NEWS = [
     text: "Official author notification date for the EMO 2027 submission. Decision pending."
   },
   {
+    date: "2026-12-04",
+    scheduled: true,
+    title: "VISAPP 2027 · Author notification, second stage (scheduled)",
+    conferenceUrl: "https://visapp.scitevents.org/ImportantDates.aspx",
+    conferenceLabel: "Important dates",
+    text: "Official author notification date for the second-stage VISAPP 2027 submission, a paper on the MHIST colorectal polyp histology dataset coauthored with Xinling Liao (Lfff09). Decision pending.",
+    inlineLinks: [{ text: "Lfff09", url: "https://github.com/Lfff09" }]
+  },
+  {
     date: "2027-01-13",
     scheduled: true,
     title: "IEEE ICASSP 2027 · Paper acceptance notification (scheduled)",
