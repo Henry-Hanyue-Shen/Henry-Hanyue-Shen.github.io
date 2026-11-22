@@ -316,6 +316,20 @@ window.PROFILE_NEWS = [
     papers: [{ title: "One-Contact Pooled Spacecraft Detection for Bandwidth-Limited Mission Operation" }]
   },
   {
+    date: "2026-10-29",
+    title: "VISAPP 2027 · Regular paper submission (second stage)",
+    conferenceUrl: "https://visapp.scitevents.org/ImportantDates.aspx",
+    conferenceLabel: "Important dates",
+    text: "Regular paper submitted to the second stage of the International Conference on Computer Vision Theory and Applications (VISAPP 2027), Valletta, Malta. Under review. The date follows the official second-stage paper submission deadline.",
+    papers: [
+      {
+        title: "Rotation-Consistent Vote-Count Regression is Effective for MHIST Classification",
+        text: "Coauthored with Xinling Liao (Lfff09).",
+        inlineLinks: [{ text: "Lfff09", url: "https://github.com/Lfff09" }]
+      }
+    ]
+  },
+  {
     date: "2026-09-23",
     title: "IEEE ICASSP 2027 · Paper submissions",
     conferenceUrl: "https://2027.ieeeicassp.org/call-for-papers/",
@@ -437,8 +451,8 @@ window.PROFILE_NEWS = [
     title: "VISAPP 2027 · Author notification, second stage (scheduled)",
     conferenceUrl: "https://visapp.scitevents.org/ImportantDates.aspx",
     conferenceLabel: "Important dates",
-    text: "Official author notification date for the second-stage VISAPP 2027 submission, a paper on the MHIST colorectal polyp histology dataset coauthored with Xinling Liao (Lfff09). Decision pending.",
-    inlineLinks: [{ text: "Lfff09", url: "https://github.com/Lfff09" }]
+    text: "Official author notification date for the second-stage VISAPP 2027 submission. Decision pending.",
+    papers: [{ title: "Rotation-Consistent Vote-Count Regression is Effective for MHIST Classification" }]
   },
   {
     date: "2027-01-13",
