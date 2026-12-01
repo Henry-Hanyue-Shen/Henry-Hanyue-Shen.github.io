@@ -14,6 +14,37 @@
 
 window.PROFILE_NEWS = [
   {
+    date: "2026-12-01",
+    accepted: true,
+    title: "OMAE 2027 · Abstract acceptance",
+    conferenceUrl: "https://event.asme.org/OMAE",
+    conferenceLabel: "Conference website",
+    text: "Abstract accepted for the ASME 2027 46th International Conference on Ocean, Offshore and Arctic Engineering (OMAE 2027), The Hague, the Netherlands, in the Technical Paper Publication track. The draft paper is due January 14, 2027.",
+    papers: [
+      {
+        title: "White Sea, Calm Sea? How the Surf Zone Contributes to Camera-Based Sea State Classification",
+        text: "With Yonghui Shi, Tianze Guan, Mahmoud Ayyad and Raju Datla (Stevens Institute of Technology)."
+      }
+    ]
+  },
+  {
+    date: "2026-11-30",
+    accepted: true,
+    title: "EMO 2027 · Paper acceptance (oral presentation)",
+    conferenceUrl: "https://www.emo2027.org/",
+    conferenceLabel: "Conference website",
+    text: "Accepted for an oral presentation at the International Conference on Evolutionary Multi-Criterion Optimization (EMO 2027), Exeter, UK, April 5–8, 2027.",
+    papers: [
+      {
+        title: "Predicting Convex-Fitting Loss Near Critical Multiobjective Preferences",
+        text: "With Pavel B. Dubovski.",
+        inlineLinks: [{ text: "Pavel B. Dubovski", url: "https://www.stevens.edu/profile/pdubovsk" }],
+        reference: "EMO 2027 paper #118",
+        resources: [{ label: "Lean formalization", url: "https://github.com/Henry-Hanyue-Shen/predict_convex_fit_loss" }]
+      }
+    ]
+  },
+  {
     date: "2026-11-20",
     accepted: true,
     title: "ISOPE-2027 · Abstract acceptance",
@@ -286,6 +317,28 @@ window.PROFILE_NEWS = [
 
   // Submission milestones. Each date is the venue's official submission deadline.
   {
+    date: "2026-12-01",
+    title: "NICE 2027 · Paper submission",
+    conferenceUrl: "https://niceworkshop.org/nice-2027/",
+    conferenceLabel: "Conference website",
+    text: "Regular paper submitted to the 14th Neuro-Inspired Computational Elements Conference (NICE 2027), University of Sussex, Brighton, UK. Under review. The date follows the official (extended) submission deadline.",
+    papers: [
+      {
+        title: "Before Scaling, Extract: Closed-Form Readouts Recover Unused Class Information from Frozen Vision Networks",
+        text: "Coauthored with Xinling Liao (Lfff09); co-first authors.",
+        inlineLinks: [{ text: "Lfff09", url: "https://github.com/Lfff09" }]
+      }
+    ]
+  },
+  {
+    date: "2026-11-24",
+    title: "OMAE 2027 · Abstract submission",
+    conferenceUrl: "https://event.asme.org/OMAE",
+    conferenceLabel: "Conference website",
+    text: "Abstract submitted to OMAE 2027. The date follows the official abstract submission deadline.",
+    papers: [{ title: "White Sea, Calm Sea? How the Surf Zone Contributes to Camera-Based Sea State Classification" }]
+  },
+  {
     date: "2026-10-30",
     title: "ISOPE-2027 · Abstract submission",
     conferenceUrl: "https://www.isope.org/",
@@ -439,11 +492,22 @@ window.PROFILE_NEWS = [
 
   // Scheduled decisions. Official notification dates for papers still under review.
   {
-    date: "2026-11-30",
+    date: "2026-12-31",
     scheduled: true,
-    title: "EMO 2027 · Author notification (scheduled)",
-    conferenceUrl: "https://www.emo2027.org/",
-    text: "Official author notification date for the EMO 2027 submission. Decision pending."
+    title: "NICE 2027 · Acceptance notification (scheduled)",
+    conferenceUrl: "https://niceworkshop.org/nice-2027/",
+    conferenceLabel: "Important dates",
+    text: "The official schedule gives late December 2026 or early January 2027 for acceptance decisions, without a fixed day. Decision pending.",
+    papers: [{ title: "Before Scaling, Extract: Closed-Form Readouts Recover Unused Class Information from Frozen Vision Networks" }]
+  },
+  {
+    date: "2027-02-11",
+    scheduled: true,
+    title: "OMAE 2027 · Paper acceptance notification (scheduled)",
+    conferenceUrl: "https://omae.secure-platform.com/a/page/Publication_Schedule",
+    conferenceLabel: "Publication schedule",
+    text: "Official paper acceptance notification date. The draft paper for review is due January 14, 2027.",
+    papers: [{ title: "White Sea, Calm Sea? How the Surf Zone Contributes to Camera-Based Sea State Classification" }]
   },
   {
     date: "2026-12-04",
