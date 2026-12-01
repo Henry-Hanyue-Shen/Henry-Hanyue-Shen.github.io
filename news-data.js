@@ -321,12 +321,17 @@ window.PROFILE_NEWS = [
     title: "NICE 2027 · Paper submission",
     conferenceUrl: "https://niceworkshop.org/nice-2027/",
     conferenceLabel: "Conference website",
-    text: "Regular paper submitted to the 14th Neuro-Inspired Computational Elements Conference (NICE 2027), University of Sussex, Brighton, UK. Under review. The date follows the official (extended) submission deadline.",
+    text: "Two regular papers submitted to the 14th Neuro-Inspired Computational Elements Conference (NICE 2027), University of Sussex, Brighton, UK. Under review. The date follows the official (extended) submission deadline.",
     papers: [
       {
         title: "Before Scaling, Extract: Closed-Form Readouts Recover Unused Class Information from Frozen Vision Networks",
         text: "Coauthored with Xinling Liao (Lfff09); co-first authors.",
         inlineLinks: [{ text: "Lfff09", url: "https://github.com/Lfff09" }]
+      },
+      {
+        title: "A Training-Only Latent Reaction–Diffusion Flow Improves Low-Bit Quantization on Compact CNNs",
+        text: "With Youya Wang, Pavel B. Dubovski and Mahmoud Ayyad (Stevens Institute of Technology).",
+        inlineLinks: [{ text: "Pavel B. Dubovski", url: "https://www.stevens.edu/profile/pdubovsk" }]
       }
     ]
   },
@@ -497,8 +502,11 @@ window.PROFILE_NEWS = [
     title: "NICE 2027 · Acceptance notification (scheduled)",
     conferenceUrl: "https://niceworkshop.org/nice-2027/",
     conferenceLabel: "Important dates",
-    text: "The official schedule gives late December 2026 or early January 2027 for acceptance decisions, without a fixed day. Decision pending.",
-    papers: [{ title: "Before Scaling, Extract: Closed-Form Readouts Recover Unused Class Information from Frozen Vision Networks" }]
+    text: "The official schedule gives late December 2026 or early January 2027 for acceptance decisions, without a fixed day. Decisions pending for both submissions.",
+    papers: [
+      { title: "Before Scaling, Extract: Closed-Form Readouts Recover Unused Class Information from Frozen Vision Networks" },
+      { title: "A Training-Only Latent Reaction–Diffusion Flow Improves Low-Bit Quantization on Compact CNNs" }
+    ]
   },
   {
     date: "2027-02-11",
