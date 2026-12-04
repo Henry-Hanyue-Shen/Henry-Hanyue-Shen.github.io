@@ -100,11 +100,7 @@ window.PROFILE_NEWS = [
     papers: [
       {
         title: "Evaluating Hypersonic Flight with a Decentralized Protocol",
-        text: "Advised by Prof. Jason Rabinovitch.",
-        resources: [
-          { label: "Poster (PDF)", url: "https://github.com/Henry-Hanyue-Shen/AIRS_Hypersonic/blob/main/poster/airs_2026_poster.pdf" },
-          { label: "Reports and code", url: "https://github.com/Henry-Hanyue-Shen/AIRS_Hypersonic" }
-        ]
+        text: "Advised by Prof. Jason Rabinovitch."
       }
     ]
   },
