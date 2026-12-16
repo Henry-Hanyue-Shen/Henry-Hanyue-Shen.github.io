@@ -14,6 +14,39 @@
 
 window.PROFILE_NEWS = [
   {
+    date: "2026-12-10",
+    preprint: true,
+    title: "arXiv · New preprint",
+    text: "Our preprint is now available on arXiv. First submitted December 10, 2026.",
+    papers: [
+      {
+        title: "Writing Rules and Returns-Only Inputs for Better Evaluation of LLM Trading Agents in Financial Backtests across Three Markets",
+        text: "Coauthored with Tianze Guan, Youya Wang and William Eiers (Stevens Institute of Technology).",
+        reference: "arXiv:2612.17914 [cs.CE]",
+        resources: [
+          { label: "arXiv preprint", url: "https://arxiv.org/abs/2612.17914" }
+        ]
+      }
+    ]
+  },
+  {
+    date: "2026-12-06",
+    preprint: true,
+    title: "arXiv · New preprint",
+    text: "Our preprint is now available on arXiv. First submitted December 6, 2026.",
+    papers: [
+      {
+        title: "Turning Agent Experience into Programs for Long-Term Vending Operations",
+        text: "Coauthored with Xinling Liao (Lfff09).",
+        inlineLinks: [{ text: "Lfff09", url: "https://github.com/Lfff09" }],
+        reference: "arXiv:2612.10154 [cs.SE]",
+        resources: [
+          { label: "arXiv preprint", url: "https://arxiv.org/abs/2612.10154" }
+        ]
+      }
+    ]
+  },
+  {
     date: "2026-12-07",
     title: "AGU26 · Online poster presentation",
     conferenceUrl: "https://eppro01.ativ.me/web/page.php?page=Session&project=AGU26&id=p2070697-219151",
