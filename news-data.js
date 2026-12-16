@@ -14,6 +14,37 @@
 
 window.PROFILE_NEWS = [
   {
+    date: "2026-12-07",
+    title: "AGU26 · Online poster presentation",
+    conferenceUrl: "https://eppro01.ativ.me/web/page.php?page=Session&project=AGU26&id=p2070697-219151",
+    conferenceLabel: "Session listing",
+    text: "Presented our online poster at the AGU26 Annual Meeting, session IN13C (AI Foundation Models for Earth, Space, and Planetary Sciences II, Informatics).",
+    papers: [
+      {
+        title: "Probabilistic Atmospheric Model for Cloud Field Prediction",
+        text: "Coauthored with Xinling Liao (Lfff09).",
+        inlineLinks: [{ text: "Lfff09", url: "https://github.com/Lfff09" }],
+        reference: "Paper IN13C-VR9862"
+      }
+    ]
+  },
+  {
+    date: "2026-12-04",
+    accepted: true,
+    title: "VISAPP 2027 · Short paper acceptance (poster presentation)",
+    conferenceUrl: "https://visapp.scitevents.org/Home.aspx",
+    conferenceLabel: "Conference website",
+    text: "Accepted as a Short Paper with a poster presentation at the International Conference on Computer Vision Theory and Applications (VISAPP 2027), Valletta, Malta, February 26–28, 2027.",
+    papers: [
+      {
+        title: "Rotation-Consistent Vote-Count Regression is Effective for MHIST Classification",
+        text: "Coauthored with Xinling Liao (Lfff09); equal contribution.",
+        inlineLinks: [{ text: "Lfff09", url: "https://github.com/Lfff09" }],
+        reference: "VISAPP 2027 paper #297"
+      }
+    ]
+  },
+  {
     date: "2026-12-01",
     accepted: true,
     title: "OMAE 2027 · Abstract acceptance",
@@ -512,15 +543,6 @@ window.PROFILE_NEWS = [
     conferenceLabel: "Publication schedule",
     text: "Official paper acceptance notification date. The draft paper for review is due January 14, 2027.",
     papers: [{ title: "White Sea, Calm Sea? How the Surf Zone Contributes to Camera-Based Sea State Classification" }]
-  },
-  {
-    date: "2026-12-04",
-    scheduled: true,
-    title: "VISAPP 2027 · Author notification, second stage (scheduled)",
-    conferenceUrl: "https://visapp.scitevents.org/ImportantDates.aspx",
-    conferenceLabel: "Important dates",
-    text: "Official author notification date for the second-stage VISAPP 2027 submission. Decision pending.",
-    papers: [{ title: "Rotation-Consistent Vote-Count Regression is Effective for MHIST Classification" }]
   },
   {
     date: "2027-01-13",
