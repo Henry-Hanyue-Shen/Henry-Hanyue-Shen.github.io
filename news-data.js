@@ -112,36 +112,6 @@ window.PROFILE_NEWS = [
     ]
   },
   {
-    date: "2026-11-20",
-    accepted: true,
-    title: "ISOPE-2027 · Abstract acceptance",
-    conferenceUrl: "https://www.isope.org/",
-    conferenceLabel: "Conference website",
-    text: "Our abstract was accepted for the 37th International Ocean and Polar Engineering Conference (ISOPE-2027), Osaka, Japan, June 15–19, 2027. The full manuscript is to be submitted for review next.",
-    papers: [
-      {
-        title: "Conditional Bounds and Pressure-Tap Design for Airfoil Suction Minima",
-        text: "Xinling Liao (Lfff09, King's College London), Yi'ou Yu (University College London) and Hanyue Shen (Stevens Institute of Technology); equal contribution.",
-        inlineLinks: [{ text: "Lfff09", url: "https://github.com/Lfff09" }],
-        reference: "Paper No. 2027-TPC-0700"
-      }
-    ]
-  },
-  {
-    date: "2026-11-18",
-    accepted: true,
-    title: "SpaceOps 2027 · Abstract acceptance (oral presentation)",
-    conferenceUrl: "https://spaceops2027.org/",
-    conferenceLabel: "Conference website",
-    text: "Abstract accepted for an oral presentation at SpaceOps 2027, the 19th International Conference on Space Operations, Munich, Germany, May 10–14, 2027. Notification received November 18, 2026.",
-    papers: [
-      {
-        title: "One-Contact Pooled Spacecraft Detection for Bandwidth-Limited Mission Operation",
-        reference: "Abstract ID: 191069"
-      }
-    ]
-  },
-  {
     date: "2026-11-13",
     accepted: true,
     title: "VISAPP 2027 · Short paper acceptance",
@@ -208,8 +178,8 @@ window.PROFILE_NEWS = [
   {
     date: "2026-10-30",
     preprint: true,
-    title: "MLSys 2027 · Submission and arXiv preprint",
-    text: "Submitted to MLSys 2027 and posted on arXiv on October 30, 2026. Under peer review.",
+    title: "arXiv · New preprint",
+    text: "Our preprint is now available on arXiv. First submitted October 30, 2026.",
     papers: [
       {
         title: "Autoformalization for Ambiguous Inputs: Precision, Coverage, and Cost across SQL and Logical Forms",
@@ -410,14 +380,6 @@ window.PROFILE_NEWS = [
     papers: [{ title: "White Sea, Calm Sea? How the Surf Zone Contributes to Camera-Based Sea State Classification" }]
   },
   {
-    date: "2026-10-30",
-    title: "ISOPE-2027 · Abstract submission",
-    conferenceUrl: "https://www.isope.org/",
-    conferenceLabel: "Conference website",
-    text: "Abstract submitted to the 37th International Ocean and Polar Engineering Conference (ISOPE-2027). The date follows the official abstract submission deadline.",
-    papers: [{ title: "Conditional Bounds and Pressure-Tap Design for Airfoil Suction Minima" }]
-  },
-  {
     date: "2026-11-09",
     title: "ECC 2027 · Paper submission",
     conferenceUrl: "https://ecc27.euca-ecc.org/",
@@ -430,14 +392,6 @@ window.PROFILE_NEWS = [
         reference: "ECC 2027 submission #1199"
       }
     ]
-  },
-  {
-    date: "2026-09-29",
-    title: "SpaceOps 2027 · Abstract submission",
-    conferenceUrl: "https://spaceops2027.org/",
-    conferenceLabel: "Conference website",
-    text: "Abstract submitted to SpaceOps 2027, the 19th International Conference on Space Operations. The date follows the official abstract submission deadline.",
-    papers: [{ title: "One-Contact Pooled Spacecraft Detection for Bandwidth-Limited Mission Operation" }]
   },
   {
     date: "2026-10-29",
@@ -504,11 +458,20 @@ window.PROFILE_NEWS = [
   {
     date: "2026-03-09",
     accepted: true,
-    title: "ASME FEDSM 2026 · Two paper acceptances",
+    title: "ASME FEDSM 2026 · Paper acceptance",
     conferenceUrl: "https://event.asme.org/FEDSM-2026",
-    text: "Two full-length papers accepted in the Technical Paper Publication category. The date follows ASME’s official paper acceptance notification date.",
+    text: "Full-length paper accepted in the Technical Paper Publication category. Notification received March 9, 2026.",
     papers: [
-      { title: "One Wing for Two Worlds: A Bio-Inspired Design for Cross-Domain Vehicles", reference: "FEDSM2026-184505" },
+      { title: "One Wing for Two Worlds: A Bio-Inspired Design for Cross-Domain Vehicles", reference: "FEDSM2026-184505" }
+    ]
+  },
+  {
+    date: "2026-04-06",
+    accepted: true,
+    title: "ASME FEDSM 2026 · Paper acceptance",
+    conferenceUrl: "https://event.asme.org/FEDSM-2026",
+    text: "Full-length paper accepted in the Technical Paper Publication category. Notification received April 6, 2026.",
+    papers: [
       { title: "Residual Manifolds and Cloud Uncertainty: A Unified Framework for Physical System Prediction Validated in Aerodynamic Coefficient Prediction", reference: "FEDSM2026-184498" }
     ]
   },
@@ -602,14 +565,6 @@ window.PROFILE_NEWS = [
     conferenceLabel: "Conference website",
     text: "Official acceptance notification date for the ECC 2027 submission. Decision pending.",
     papers: [{ title: "Admission and Delay of Hypersonic Vehicles in a Mixed Air Transportation Corridor" }]
-  },
-  {
-    date: "2027-02-28",
-    scheduled: true,
-    title: "MLSys 2027 · Author notification (scheduled)",
-    conferenceUrl: "https://mlsys.org/Conferences/2027/Dates",
-    text: "Official author notification date for the MLSys 2027 submission. Decision pending.",
-    papers: [{ title: "Autoformalization for Ambiguous Inputs: Precision, Coverage, and Cost across SQL and Logical Forms" }]
   }
 ];
 

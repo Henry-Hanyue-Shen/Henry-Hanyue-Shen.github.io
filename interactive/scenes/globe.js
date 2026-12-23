@@ -20,7 +20,6 @@ const STOPS = [
   ["Valletta", 35.90, 14.51, "February 2027 · VISAPP, papers accepted", 2],
   ["Exeter", 50.72, -3.53, "April 2027 · EMO, paper accepted", 2],
   ["The Hague", 52.08, 4.31, "June 2027 · OMAE, abstract accepted", 2],
-  ["Osaka", 34.69, 135.50, "June 2027 · ISOPE, abstract accepted", 2],
 ].map(([city, lat, lon, note, from], index) => {
   const angle = (lon - MERIDIAN) * RAD;
   const c = Math.cos(lat * RAD);
