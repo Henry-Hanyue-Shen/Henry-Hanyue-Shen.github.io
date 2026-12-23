@@ -1,4 +1,4 @@
-﻿// Research projects, one entry per line of work (several papers can share one project).
+// Research projects, one entry per line of work (several papers can share one project).
 // Shown in the Projects section: one timeline row per project, details below on click.
 // Dates use YYYY-MM or YYYY-MM-DD. Milestone kinds:
 //   start      first public trace of the work
