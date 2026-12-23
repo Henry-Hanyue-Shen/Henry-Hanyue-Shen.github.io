@@ -178,7 +178,10 @@ window.PROFILE_NEWS = [
       {
         title: "Precision-Preserving Subtensor Inference for a 22B Joint Audio–Video Generator under a Fixed GPU Working Set",
         text: "Coauthored with Xinling Liao (Lfff09).",
-        inlineLinks: [{ text: "Lfff09", url: "https://github.com/Lfff09" }]
+        inlineLinks: [{ text: "Lfff09", url: "https://github.com/Lfff09" }],
+        resources: [
+          { label: "Presentation (paper S47201, CONSTRAINT 2026 program)", url: "https://lc4workshop.github.io/program_constraint.html#S47201" }
+        ]
       }
     ]
   },
