@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="A short interactive introduction to Hanyue Shen, a mathematics undergraduate at Stevens Institute of Technology. Press play, or scroll and touch each scene.">
+  <title>Hanyue Shen — an interactive introduction</title>
+  <link rel="stylesheet" href="interactive.css?v=20261223-6">
+  <script>
+    // Captions start hidden only when scripts run. If app.js never starts, show them.
+    document.documentElement.classList.add("js");
+    setTimeout(function () { if (!window.__introReady) document.documentElement.classList.remove("js"); }, 3000);
+  </script>
+  <script type="module" src="app.js?v=20261223-6"></script>
+</head>
+<body>
+  <canvas class="space" aria-hidden="true"></canvas>
+  <a class="skip-link" href="#film">Skip to the introduction</a>
+
+  <header class="topbar">
+    <a class="brand" href="../">Hanyue Shen</a>
+    <a class="to-academic" href="../">Academic page <span aria-hidden="true">→</span></a>
+  </header>
+
+  <main id="film">
+
+    <!-- Each scene: data-scene names the module in scenes/, data-seconds is its
+         length when the introduction plays by itself, data-title labels its chapter. -->
+
+    <section class="scene layout-split" id="hello" data-scene="hello" data-title="Hello" data-seconds="9">
+      <div class="caption">
+        <img class="portrait" src="../assets/portrait.png?v=20261201-5" width="154" height="154" alt="Portrait photograph of Hanyue Shen">
+        <p class="kicker">An interactive introduction</p>
+        <h1>Hi, I’m Henry.</h1>
+        <p>I’m Hanyue Shen, a mathematics undergraduate at Stevens Institute of Technology. This is the short version of who I am, and it is made to be touched.</p>
+        <p class="hint">Press play below, or scroll. Move your pointer through the particles.</p>
+      </div>
+      <div class="stage"></div>
+    </section>
+
+    <section class="scene layout-split" id="music" data-scene="piano" data-title="Music" data-seconds="11">
+      <div class="caption">
+        <p class="kicker"><span class="num">01</span> Music</p>
+        <h2>I started at the piano.</h2>
+        <p>Before any engineering, I trained as a pianist and composer. Every note shakes the sand on this plate into its own pattern.</p>
+        <p class="hint">Play the keys. A to K on a keyboard work too.</p>
+      </div>
+      <div class="stage"></div>
+    </section>
+
+    <section class="scene layout-split" id="flight" data-scene="wing" data-title="Flight" data-seconds="13">
+      <div class="caption">
+        <p class="kicker"><span class="num">02</span> Flight</p>
+        <h2>Then I turned to flight.</h2>
+        <p>I moved from music to aerospace engineering, and spent the summer of 2023 at Caltech studying bio-inspired wings.</p>
+        <p>My high-school mentor, an aerospace engineer, believed intelligence should make every machine smarter instead of living in a few large models. I still work by that.</p>
+        <p class="hint">Slide to tilt the wing into the wind.</p>
+      </div>
+      <div class="stage"></div>
+    </section>
+
+    <section class="scene layout-wide" id="sea" data-scene="sea" data-title="The sea" data-seconds="12">
+      <div class="caption">
+        <p class="kicker"><span class="num">03</span> The sea</p>
+        <h2>At Stevens I went to the water.</h2>
+        <p>I build racing boats with Stevens Electric Boatworks, and I teach small neural networks to read how rough the sea is from one picture. One model we released has 24,984 parameters. Our current one runs on an Arduino board.</p>
+        <p class="hint">Drag the slider to raise the sea.</p>
+      </div>
+      <div class="stage"></div>
+    </section>
+
+    <section class="scene layout-split" id="mathematics" data-scene="solid" data-title="Mathematics" data-seconds="13">
+      <div class="caption">
+        <p class="kicker"><span class="num">04</span> Mathematics</p>
+        <h2>Then I changed my major to mathematics.</h2>
+        <p>I like a statement sharp enough that a computer can check every step.</p>
+        <p>Add apices of a fixed total height to the faces of a cube. Within a family set by one compatibility condition, Pavel Dubovski and I proved where that height must go to make the volume product smallest, in every dimension, and Lean 4 verified the proof. The answer is the solid drawn here.</p>
+        <p class="hint">Drag to turn it. Slide to change the height. <a href="https://arxiv.org/abs/2610.11014">Read the paper</a></p>
+      </div>
+      <div class="stage"></div>
+    </section>
+
+    <section class="scene layout-split" id="wrong" data-scene="cards" data-title="Being wrong" data-seconds="13">
+      <div class="caption">
+        <p class="kicker"><span class="num">05</span> Being wrong</p>
+        <h2>The best thing I learned is to argue with my own ideas.</h2>
+        <p>I do it with other people in the room. Each card is something my team and I expected at the start of the sea-state project.</p>
+        <p class="hint">Turn the cards over.</p>
+      </div>
+      <div class="stage">
+        <ul class="cards">
+          <li>
+            <button class="card" type="button" aria-pressed="false">
+              <span class="card-inner">
+                <span class="card-face card-front"><span class="card-label">We expected</span><span class="card-text">A fixed equation inside a network helps because it hands the network a prior.</span><span class="card-turn" aria-hidden="true">Turn over</span></span>
+                <span class="card-face card-back"><span class="card-label">It turned out</span><span class="card-text">Mathematical discussion disproved that, and showed what the equation does. It keeps the model stable under extreme quantization.</span></span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button class="card" type="button" aria-pressed="false">
+              <span class="card-inner">
+                <span class="card-face card-front"><span class="card-label">We expected</span><span class="card-text">The more accurate model will steer the ship better.</span><span class="card-turn" aria-hidden="true">Turn over</span></span>
+                <span class="card-face card-back"><span class="card-label">It turned out</span><span class="card-text">In a simulated control loop, a smaller, faster and slightly less accurate model gave better control.</span></span>
+              </span>
+            </button>
+          </li>
+          <li>
+            <button class="card" type="button" aria-pressed="false">
+              <span class="card-inner">
+                <span class="card-face card-front"><span class="card-label">We expected</span><span class="card-text">White water from breaking waves will confuse the network.</span><span class="card-turn" aria-hidden="true">Turn over</span></span>
+                <span class="card-face card-back"><span class="card-label">It turned out</span><span class="card-text">Across nine architectures, every region of the picture helped, the surf zone included.</span></span>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="scene layout-split" id="people" data-scene="people" data-title="People" data-seconds="10">
+      <div class="caption">
+        <p class="kicker"><span class="num">06</span> People</p>
+        <h2>None of it is solo.</h2>
+        <p>I coordinate a research team of five other undergraduates with three faculty mentors, and I write papers with collaborators in London. With the Electric Boatworks team I have spent more than a year on circuits, hardware programming and manufacturing.</p>
+        <p class="hint">Move the photographs.</p>
+      </div>
+      <div class="stage">
+        <div class="prints">
+          <figure class="print print-a">
+            <img src="../assets/stevens-electric-boatworks-team.jpg" width="880" height="660" alt="Group photo of the Stevens Electric Boatworks team in their workshop, holding trophies" loading="lazy" decoding="async" draggable="false">
+            <figcaption>Stevens Electric Boatworks</figcaption>
+          </figure>
+          <figure class="print print-b">
+            <img src="../assets/siai-airs-poster-session-2026-11-04.jpg" width="1024" height="576" alt="Group photo of presenters and faculty on the Gateway North stairs at the SIAI Seminar Series and AIRS Poster Session, November 4, 2026" loading="lazy" decoding="async" draggable="false">
+            <figcaption>SIAI Seminar Series and AIRS Poster Session, November 2026</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene layout-split" id="places" data-scene="globe" data-title="Places" data-seconds="12">
+      <div class="caption">
+        <p class="kicker"><span class="num">07</span> Places</p>
+        <h2>The work travels.</h2>
+        <p>From Shanghai to Pasadena, then Hoboken. In 2026 the papers took me to Sanya, Bellevue and Vancouver. Next the work goes to Valletta and Exeter, where papers are accepted, and to The Hague and Osaka, where abstracts are.</p>
+        <p class="hint">Drag the globe to spin it.</p>
+      </div>
+      <div class="stage"></div>
+    </section>
+
+    <section class="scene layout-close" id="close" data-scene="close" data-title="Close" data-seconds="8">
+      <div class="caption">
+        <h2>That’s the short version.</h2>
+        <p>The careful one, with every paper and date, is on my academic page.</p>
+        <p class="actions">
+          <a class="button button-primary" href="../">Academic page</a>
+          <a class="button" href="mailto:hshen14@stevens.edu">Email</a>
+          <a class="button" href="https://github.com/Henry-Hanyue-Shen">GitHub</a>
+          <button class="button" type="button" data-action="replay">Play again</button>
+        </p>
+      </div>
+      <div class="stage" aria-hidden="true"></div>
+    </section>
+
+  </main>
+
+  <!-- The playback bar is built by app.js from the scenes above. -->
+  <nav class="player" aria-label="Playback" hidden></nav>
+
+  <noscript><p class="noscript">This introduction is interactive and needs JavaScript. The <a href="../">academic page</a> works without it.</p></noscript>
+</body>
+</html>
