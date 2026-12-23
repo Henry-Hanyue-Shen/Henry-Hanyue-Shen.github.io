@@ -1,4 +1,4 @@
-// Research projects, one entry per line of work (several papers can share one project).
+﻿// Research projects, one entry per line of work (several papers can share one project).
 // Shown in the Projects section: one timeline row per project, details below on click.
 // Dates use YYYY-MM or YYYY-MM-DD. Milestone kinds:
 //   start      first public trace of the work
@@ -201,7 +201,7 @@ window.PROFILE_PROJECTS = [
     people: "With Maxim Zyskin and Ningzi Chen.",
     milestones: [
       { date: "2026-11-14", kind: "start", text: "NASA Space Apps Challenge 2026, New York Metro (Team Poseidon SAR)" },
-      { date: "2026-11-16", kind: "release", text: "Sea Level Detective website, code and data", url: "https://henry-hanyue-shen.github.io/spaceapps26/" },
+      { date: "2026-11-16", kind: "release", text: "Sea Level Detective: website, slides, videos, code and data", url: "https://github.com/Henry-Hanyue-Shen/Works_And_Presentations/tree/main/SpaceApps26" },
       { date: "2026-12-17", kind: "release", text: "Seasonal surge forecast code released (v1.0.0)", url: "https://github.com/Henry-Hanyue-Shen/seasonal-surge" }
     ]
   },
