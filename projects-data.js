@@ -70,28 +70,19 @@ window.PROFILE_PROJECTS = [
 
   {
     area: "Artificial intelligence",
-    title: "RISA for recaptured-image detection",
-    summary: "Content-grouped multi-readout RISA, a closed-form readout on frozen transformer features with edge and texture cues, detects photographs of screens.",
+    title: "Closed-form readouts on frozen networks (RISA)",
+    summary: "RISA fits ridge readouts in closed form on the features of a frozen network, so fitting the readout needs no backpropagation. The same idea is applied to recaptured-image detection, to readouts over several layers that recover class information the final layer leaves unused, and to stability guarantees across the ridge penalty and for detector outputs kept by non-maximum suppression.",
     people: "With Xinling Liao.",
     peopleLinks: [{ text: "Xinling Liao", url: "https://github.com/Lfff09" }],
     milestones: [
-      { date: "2026-08-30", kind: "release", text: "Detection model released on Hugging Face", url: "https://huggingface.co/HanyueShen/risa-recaptured-image-detection" },
+      { date: "2026-08-24", kind: "start", text: "Multi-head readout protocol" },
+      { date: "2026-08-30", kind: "release", text: "Recaptured-image detection model released on Hugging Face", url: "https://huggingface.co/HanyueShen/risa-recaptured-image-detection" },
+      { date: "2026-09-23", kind: "submitted", text: "Two papers submitted to IEEE ICASSP 2027: Endpoint Stability of Standardized Ridge Readouts; Certifying Retained Detector Outputs under Shared Context" },
       { date: "2026-09-29", kind: "submitted", text: "Content-Grouped Multi-Readout RISA for Recaptured-Image Detection submitted to VISAPP 2027" },
       { date: "2026-11-13", kind: "accepted", text: "VISAPP 2027 paper #22 accepted, recommended 20-minute oral" },
-      { date: "2027-02-26", kind: "scheduled", text: "Presentation at VISAPP 2027, Valletta, Malta (February 26–28)" }
-    ]
-  },
-  {
-    area: "Artificial intelligence",
-    title: "Closed-form readouts of frozen networks",
-    summary: "Standardized ridge readouts over several layers of a frozen backbone recover class information that the final layer leaves unused, with stability guarantees across the ridge penalty and for detector outputs kept by non-maximum suppression.",
-    people: "With Xinling Liao (co-first authors).",
-    peopleLinks: [{ text: "Xinling Liao", url: "https://github.com/Lfff09" }],
-    milestones: [
-      { date: "2026-08-24", kind: "start", text: "Multi-head readout protocol" },
-      { date: "2026-09-23", kind: "submitted", text: "Two papers submitted to IEEE ICASSP 2027: Endpoint Stability of Standardized Ridge Readouts; Certifying Retained Detector Outputs under Shared Context" },
       { date: "2026-12-01", kind: "submitted", text: "Before Scaling, Extract: Closed-Form Readouts Recover Unused Class Information from Frozen Vision Networks submitted to NICE 2027" },
-      { date: "2027-01-13", kind: "scheduled", text: "ICASSP 2027 notification" }
+      { date: "2027-01-13", kind: "scheduled", text: "ICASSP 2027 notification" },
+      { date: "2027-02-26", kind: "scheduled", text: "Presentation at VISAPP 2027, Valletta, Malta (February 26–28)" }
     ]
   },
   {
@@ -123,18 +114,6 @@ window.PROFILE_PROJECTS = [
   },
   {
     area: "Artificial intelligence",
-    title: "Latent reaction–diffusion training",
-    summary: "Training a compact CNN through a noisy Allen–Cahn latent flow toward fixed prototypes, used only during training, keeps its decisions stable under low-bit quantization.",
-    people: "With Youya Wang, Pavel B. Dubovski and Mahmoud Ayyad (Stevens Institute of Technology).",
-    peopleLinks: [{ text: "Pavel B. Dubovski", url: "https://www.stevens.edu/profile/pdubovsk" }],
-    milestones: [
-      { date: "2026-11-06", kind: "start", text: "Grid study on sea-state encoders" },
-      { date: "2026-12-01", kind: "submitted", text: "A Training-Only Latent Reaction–Diffusion Flow Improves Low-Bit Quantization on Compact CNNs submitted to NICE 2027" },
-      { date: "2026-12-17", kind: "release", text: "Decision-margin code and data released", url: "https://github.com/Henry-Hanyue-Shen/latent_pde_decision_margins" }
-    ]
-  },
-  {
-    area: "Artificial intelligence",
     title: "Autoformalization for ambiguous inputs",
     summary: "Do autoformalization workflows recover every reading of an ambiguous request? Measured on text-to-SQL and logical forms by precision, coverage and cost.",
     people: "With Xinling Liao, Adarsh Vatsa and William Eiers (Neurosymbolic Software Engineering Laboratory, Stevens Institute of Technology).",
@@ -146,24 +125,16 @@ window.PROFILE_PROJECTS = [
   },
   {
     area: "Artificial intelligence",
-    title: "Turning agent experience into programs",
-    summary: "An agent practises on an operations task, writes its policy once as a program, and the program then runs with no model in the loop. Developed from the Avalon supply-chain agent; the preprint studies long-horizon vending operations, and inventory results are submitted to a public leaderboard.",
-    people: "With Xinling Liao.",
+    title: "LLM agents that write programs once",
+    summary: "Instead of asking a language model for every decision, let it practise and write its rule or program once, then run the program with no model in the loop. Developed from the Avalon supply-chain agent and applied to inventory, long-horizon vending and trading: in backtests over nine assets in three markets, written rules generalize better than daily decisions, and returns-only inputs limit what the model can recall.",
+    people: "Vending: with Xinling Liao. Trading: with Tianze Guan, Youya Wang and William Eiers (Stevens Institute of Technology).",
     peopleLinks: [{ text: "Xinling Liao", url: "https://github.com/Lfff09" }],
     milestones: [
       { date: "2026-08", kind: "start", text: "Avalon supply-chain agent at YH Intelligence" },
       { date: "2026-09-06", kind: "release", text: "RISA–Avalon evaluation results released", url: "https://huggingface.co/datasets/HanyueShen/YunXiaoHe-RISA-Avalon-Eval" },
+      { date: "2026-11-16", kind: "start", text: "Trading-agent backtests begin" },
       { date: "2026-11-28", kind: "submitted", text: "Write-once program results submitted to the InventoryBench leaderboard (pull request)", url: "https://github.com/TianyiPeng/InventoryBench/pull/3" },
-      { date: "2026-12-06", kind: "preprint", text: "Turning Agent Experience into Programs for Long-Term Vending Operations, arXiv:2612.10154 [cs.SE]", url: "https://arxiv.org/abs/2612.10154" }
-    ]
-  },
-  {
-    area: "Artificial intelligence",
-    title: "Evaluating LLM trading agents",
-    summary: "Backtests of large language model trading agents over nine assets in three markets show that returns-only inputs limit what the model can recall and that written rules generalize better than daily decisions.",
-    people: "With Tianze Guan, Youya Wang and William Eiers (Stevens Institute of Technology).",
-    milestones: [
-      { date: "2026-11-16", kind: "start", text: "First backtests" },
+      { date: "2026-12-06", kind: "preprint", text: "Turning Agent Experience into Programs for Long-Term Vending Operations, arXiv:2612.10154 [cs.SE]", url: "https://arxiv.org/abs/2612.10154" },
       { date: "2026-12-10", kind: "preprint", text: "Writing Rules and Returns-Only Inputs for Better Evaluation of LLM Trading Agents in Financial Backtests across Three Markets, arXiv:2612.17914 [cs.CE]", url: "https://arxiv.org/abs/2612.17914" }
     ]
   },
@@ -171,9 +142,9 @@ window.PROFILE_PROJECTS = [
   {
     area: "Engineering",
     title: "Camera-based sea-state classification",
-    summary: "Recognizing sea state from camera images: compact fixed-prototype encoders with an INT8 readout, spatial voting over image regions, and the role of the surf zone in what coastal-camera classifiers see.",
-    people: "With Xinling Liao, and with Raju Datla, Mahmoud Ayyad, Yonghui Shi and Tianze Guan (Stevens Institute of Technology).",
-    peopleLinks: [{ text: "Raju Datla", url: "https://www.stevens.edu/profile/rdatla" }],
+    summary: "Recognizing sea state from camera images: compact fixed-prototype encoders with an INT8 readout, spatial voting over image regions, and the role of the surf zone in what coastal-camera classifiers see. A training-only latent reaction–diffusion flow, developed on the same encoders, keeps compact CNN decisions stable under low-bit quantization.",
+    people: "With Xinling Liao, and with Raju Datla, Mahmoud Ayyad, Yonghui Shi, Tianze Guan, Youya Wang and Pavel B. Dubovski (Stevens Institute of Technology).",
+    peopleLinks: [{ text: "Raju Datla", url: "https://www.stevens.edu/profile/rdatla" }, { text: "Pavel B. Dubovski", url: "https://www.stevens.edu/profile/pdubovsk" }],
     milestones: [
       { date: "2026-01", kind: "start", text: "Sea-state recognition work begins" },
       { date: "2026-08-30", kind: "release", text: "TinySeaState-LatentINT8 encoder released on Hugging Face", url: "https://huggingface.co/HanyueShen/tiny-seastate-latent-int8" },
@@ -182,6 +153,8 @@ window.PROFILE_PROJECTS = [
       { date: "2026-11-06", kind: "preprint", text: "Fixed-Prototype Spatial Voting for Visual Sea-State Classification, ESS Open Archive", url: "https://doi.org/10.22541/essoar.15011818/v1" },
       { date: "2026-11-24", kind: "submitted", text: "Abstract for White Sea, Calm Sea? How the Surf Zone Contributes to Camera-Based Sea State Classification submitted to OMAE 2027" },
       { date: "2026-12-01", kind: "accepted", text: "OMAE 2027 abstract accepted" },
+      { date: "2026-12-01", kind: "submitted", text: "A Training-Only Latent Reaction–Diffusion Flow Improves Low-Bit Quantization on Compact CNNs submitted to NICE 2027" },
+      { date: "2026-12-17", kind: "release", text: "Latent-flow decision-margin code and data released", url: "https://github.com/Henry-Hanyue-Shen/latent_pde_decision_margins" },
       { date: "2027-01-14", kind: "scheduled", text: "OMAE 2027 draft paper due" },
       { date: "2027-02-11", kind: "scheduled", text: "OMAE 2027 paper notification" }
     ]
@@ -198,26 +171,16 @@ window.PROFILE_PROJECTS = [
   },
   {
     area: "Engineering",
-    title: "A bio-inspired wing for air and water",
-    summary: "A puffin-inspired supercritical airfoil for vehicles that fly and swim, designed with a Kármán–Trefftz parameterization and checked with XFOIL, Fluent and experiment.",
+    title: "Airfoil design and prediction",
+    summary: "Two airfoil studies: a puffin-inspired supercritical airfoil for vehicles that fly and swim, designed with a Kármán–Trefftz parameterization and checked with XFOIL, Fluent and experiment; and residual manifolds over a physics baseline, with cloud-based uncertainty, for predicting aerodynamic coefficients from sparse data.",
     milestones: [
-      { date: "2025-12-01", kind: "submitted", text: "FEDSM 2026 abstract submitted" },
-      { date: "2025-12-15", kind: "accepted", text: "FEDSM 2026 abstract accepted" },
-      { date: "2026-01-26", kind: "submitted", text: "Full paper submitted" },
-      { date: "2026-03-09", kind: "accepted", text: "FEDSM2026-184505 accepted (Technical Paper Publication)" },
+      { date: "2025-12-01", kind: "submitted", text: "Two FEDSM 2026 abstracts submitted" },
+      { date: "2025-12-15", kind: "accepted", text: "Both FEDSM 2026 abstracts accepted" },
+      { date: "2026-01-26", kind: "submitted", text: "Both full papers submitted" },
+      { date: "2026-03-09", kind: "accepted", text: "FEDSM2026-184505 (One Wing for Two Worlds) accepted (Technical Paper Publication)" },
+      { date: "2026-04-06", kind: "accepted", text: "FEDSM2026-184498 (Residual Manifolds and Cloud Uncertainty) accepted (Technical Paper Publication)" },
+      { date: "2026-07-27", kind: "presented", text: "Residual Manifolds and Cloud Uncertainty presented in Bellevue, WA", url: "https://github.com/Henry-Hanyue-Shen/Works_And_Presentations/blob/main/FEDSM26/FEDSM-26_184498_PPT.pdf" },
       { date: "2026-07-29", kind: "presented", text: "One Wing for Two Worlds presented in Bellevue, WA", url: "https://github.com/Henry-Hanyue-Shen/Works_And_Presentations/blob/main/FEDSM26/FEDSM-26_184505_PPT.pdf" }
-    ]
-  },
-  {
-    area: "Engineering",
-    title: "Airfoil coefficients from sparse data",
-    summary: "Residual manifolds over a physics baseline, with cloud-based uncertainty, for predicting aerodynamic coefficients of airfoils from sparse data.",
-    milestones: [
-      { date: "2025-12-01", kind: "submitted", text: "FEDSM 2026 abstract submitted" },
-      { date: "2025-12-15", kind: "accepted", text: "FEDSM 2026 abstract accepted" },
-      { date: "2026-01-26", kind: "submitted", text: "Full paper submitted" },
-      { date: "2026-04-06", kind: "accepted", text: "FEDSM2026-184498 accepted (Technical Paper Publication)" },
-      { date: "2026-07-27", kind: "presented", text: "Residual Manifolds and Cloud Uncertainty presented in Bellevue, WA", url: "https://github.com/Henry-Hanyue-Shen/Works_And_Presentations/blob/main/FEDSM26/FEDSM-26_184498_PPT.pdf" }
     ]
   },
   {
