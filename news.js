@@ -355,7 +355,8 @@
   scroller.addEventListener('scroll', () => requestAnimationFrame(update), { passive: true });
   window.addEventListener('resize', () => requestAnimationFrame(update));
 
-  root.append(overview, bar, scroller, detail);
+  // The overview strip is no longer shown: the Projects section carries the timelines.
+  root.append(bar, scroller, detail);
   container.replaceChildren(root);
   // Open with the latest past update as the rightmost card; scheduled future
   // decisions sit just beyond it on the right.
