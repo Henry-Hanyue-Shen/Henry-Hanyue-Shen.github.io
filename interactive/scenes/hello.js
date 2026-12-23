@@ -1,6 +1,7 @@
 // Opening scene. The particles gather into the portrait from the academic page:
 // more of them, and brighter, where the photograph is lighter, set back in depth
-// where it is darker. The pointer scatters them.
+// where it is darker. Scrolling on walks the camera in and round to one side, so
+// the flat picture turns out to have relief. A drag turns it by hand.
 
 const PORTRAIT = new URL("../../assets/portrait.png", import.meta.url).href;
 
@@ -11,6 +12,8 @@ export default function create(env) {
   let pending = true;
   let turn = 0;
   let turnTarget = 0;
+  let walk = 0;
+  let walkTarget = 0;
 
   // Until the photograph has loaded, a soft disc.
   for (let i = 0; i < n; i += 1) {
@@ -90,13 +93,21 @@ export default function create(env) {
       // The view drifts a little from side to side, and follows a drag.
       turn += (turnTarget - turn) * (1 - Math.exp(-dt * 4));
       turnTarget *= Math.exp(-dt * 0.9);
-      const sway = env.reduced ? 0 : 0.2 * Math.sin(t * 0.32);
-      camera.eye[0] = Math.sin(turn + sway) * 3.3;
-      camera.eye[2] = Math.cos(turn + sway) * 3.3;
+      walk = env.reduced ? walkTarget : walk + (walkTarget - walk) * (1 - Math.exp(-dt * 5));
+      const eased = walk * walk * (3 - 2 * walk);
+      const sway = env.reduced ? 0 : 0.2 * Math.sin(t * 0.32) * (1 - 0.6 * eased);
+      const angle = turn + sway + 0.78 * eased;
+      const reach = 3.3 - 0.5 * eased;
+      camera.eye[0] = Math.sin(angle) * reach;
+      camera.eye[1] = 0.25 * eased;
+      camera.eye[2] = Math.cos(angle) * reach;
       if (!pending) return false;
       data.set(shape);
       pending = false;
       return true;
+    },
+    progress(p) {
+      walkTarget = p;
     },
     drag(dx) {
       turnTarget = Math.max(-1.1, Math.min(1.1, turnTarget - dx * 0.006));

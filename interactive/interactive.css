@@ -42,10 +42,8 @@
 
 html {
   background: var(--ink);
-  scroll-snap-type: y proximity;
   -webkit-text-size-adjust: 100%;
 }
-html.is-travelling { scroll-snap-type: none; }
 
 body {
   margin: 0;
@@ -136,24 +134,90 @@ a:hover { color: var(--fg); }
 
 #film { position: relative; z-index: 1; }
 
+/* One long take. Each scene's pin stays in the window while the page scrolls on
+   through the scene: that further distance is its hold (set by app.js), and the
+   scroll through it drives the scene. --words and --things fade the caption and
+   the stage's controls; on a wide screen they move together. */
 .scene {
-  --show: 1;
+  --words: 1;
+  --things: 1;
+  position: relative;
+}
+.scene::after {
+  content: "";
+  display: block;
+  height: var(--hold, 0px);
+}
+
+.pin {
   position: relative;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
   min-height: 100svh;
   padding-top: calc(var(--topbar) + var(--s-5));
-  scroll-snap-align: start;
+}
+.js .pin {
+  position: sticky;
+  top: 0;
+  height: var(--win, 100svh);
+  min-height: 0;
+  /* A photograph dragged past the edge of the window must not widen the page. */
+  overflow-x: clip;
 }
 
 .caption {
+  position: relative;
+  z-index: 2;
   width: calc(100% - 2 * var(--gutter));
   max-width: 1180px;
   margin: 0 auto;
-  opacity: var(--show);
-  transform: translateY(calc((1 - var(--show)) * 18px));
+  opacity: var(--words);
+  transform: translateY(calc((1 - var(--words)) * 18px));
   text-shadow: 0 0 18px rgba(5, 8, 12, .9), 0 0 2px rgba(5, 8, 12, .8);
+}
+.scene.is-away .caption { pointer-events: none; }
+
+/* The line between two scenes. In the page it is ordinary text for readers without
+   scripts; with scripts app.js shows it in the middle of the window on the way. */
+.bridge {
+  margin: 0;
+  padding: var(--s-7) var(--gutter);
+  color: var(--fg-muted);
+  font-family: var(--serif);
+  font-size: clamp(1.25rem, 1.1rem + .8vw, 1.75rem);
+  font-style: italic;
+  text-align: center;
+}
+.js .bridge {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.bridge-line {
+  position: fixed;
+  top: 50%;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  margin: -.6em 0 0;
+  padding: 0 var(--gutter);
+  color: var(--fg);
+  font-family: var(--serif);
+  font-size: clamp(1.5rem, 1.1rem + 1.9vw, 2.625rem);
+  font-style: italic;
+  line-height: 1.2;
+  letter-spacing: -.01em;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 0 26px rgba(5, 8, 12, .95), 0 0 3px rgba(5, 8, 12, .85);
+  opacity: 0;
+  pointer-events: none;
 }
 .caption > * { max-width: 34rem; }
 
@@ -206,35 +270,46 @@ h2 { font-size: clamp(2.125rem, 1.4rem + 2.8vw, 3.5rem); }
 
 .portrait { display: none; }
 
-.stage { position: relative; }
-.stage > * { opacity: var(--show); }
-.scene.is-away .stage > * { pointer-events: none; }
+/* The stage is the scene's box: its shape is drawn there and its controls live there.
+   It takes drags sideways and leaves vertical swipes to the page. */
+.stage {
+  position: relative;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.stage > * { opacity: var(--things); }
+.scene.is-away .stage > *,
+.scene.is-reading .stage > * { pointer-events: none; }
+.stage.can-drag { cursor: grab; }
+.stage.is-grabbed { cursor: grabbing; }
 
-/* Caption beside a clear box in which the scene's shape appears. Stacked on narrow screens. */
+/* Narrow screens: the stage fills the pin and the caption lies over its upper part.
+   The words come first; part of the way through the hold they give way to the stage. */
 .layout-split .stage {
-  flex: 1 1 auto;
-  width: calc(100% - 2 * var(--gutter));
-  min-height: 50vh;
-  min-height: 50svh;
-  margin: var(--s-4) auto calc(var(--player) + var(--s-5));
+  position: absolute;
+  inset: var(--topbar) var(--gutter) calc(var(--player) + var(--s-5));
 }
 
-/* A landscape across the whole window, under the caption. */
+/* A landscape across the whole window, behind the caption at every width. */
 .layout-wide .stage {
-  flex: 1 1 auto;
+  position: absolute;
+  inset: var(--topbar) 0 0;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  width: 100%;
-  min-height: 40vh;
-  min-height: 40svh;
 }
 
-.layout-close { justify-content: center; padding-bottom: var(--player); }
+.layout-close .pin { justify-content: center; padding-bottom: var(--player); }
 .layout-close .stage { position: absolute; inset: 0; z-index: -1; }
 
+@media (max-width: 959.98px) {
+  .scene:not(.is-reading):not(.layout-close) .caption { pointer-events: none; }
+}
+
+/* Wide screens: the caption beside a clear box in which the scene's shape appears. */
 @media (min-width: 960px) {
-  .layout-split {
+  .layout-split .pin {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     align-items: center;
@@ -243,7 +318,7 @@ h2 { font-size: clamp(2.125rem, 1.4rem + 2.8vw, 3.5rem); }
   }
   .layout-split .caption { width: auto; margin: 0; }
   .layout-close .caption > * { max-width: 30rem; }
-  .layout-split .stage { width: 100%; height: min(78vh, 760px); min-height: 0; margin: 0; }
+  .layout-split .stage { position: relative; inset: auto; width: 100%; height: min(78vh, 760px); }
 }
 
 /* ---------- Shared controls for scenes ---------- */
@@ -258,11 +333,7 @@ h2 { font-size: clamp(2.125rem, 1.4rem + 2.8vw, 3.5rem); }
   pointer-events: none;
 }
 .scene-ui > * { pointer-events: auto; }
-.layout-wide .scene-ui {
-  position: sticky;
-  bottom: calc(var(--player) + var(--s-4));
-  margin: 0 var(--gutter) calc(var(--player) + var(--s-4));
-}
+.layout-wide .scene-ui { margin: 0 var(--gutter) calc(var(--player) + var(--s-4)); }
 .layout-split .scene-ui { position: absolute; left: 0; right: 0; bottom: 0; }
 
 .control {
@@ -600,7 +671,17 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgba
   .clock { min-width: 0; }
   .to-academic { font-size: 14px; }
   .layout-split .scene-ui { flex-direction: column-reverse; align-items: stretch; gap: var(--s-3); }
-  .layout-wide .scene-ui { align-items: stretch; gap: var(--s-2); margin-left: var(--s-4); margin-right: var(--s-4); }
+  .layout-wide .scene-ui {
+    align-items: stretch;
+    gap: var(--s-2);
+    margin-left: var(--s-3);
+    margin-right: var(--s-3);
+    padding: var(--s-2) var(--s-3) 0;
+    border-radius: var(--radius);
+    background: rgba(5, 8, 12, .5);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
   .layout-wide .control { flex: 1 1 auto; width: auto; min-width: 0; }
   .layout-wide .readout { flex: none; min-width: 112px; }
   .layout-wide .readout-value { font-size: 2.25rem; }
@@ -612,15 +693,46 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgba
 }
 @media (max-width: 420px) { .clock { display: none; } }
 
+/* Short narrow windows: smaller words, so they fit above the player. */
+@media (max-width: 959.98px) and (max-height: 720px) {
+  h2 { font-size: 1.875rem; margin-bottom: var(--s-4); }
+  .caption p { font-size: 1rem; margin-bottom: var(--s-3); }
+  .kicker { margin-bottom: var(--s-3); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-snap-type: none; }
   .card-inner, .card, .key, .button, .play, .player-note { transition: none; }
   .caption { transform: none; }
 }
 
 @media print {
-  .topbar, .player, .space, .stage, .hint { display: none; }
+  .topbar, .player, .space, .stage, .hint, .bridge-line { display: none; }
   body, html { background: #fff; color: #000; }
   .caption p { color: #000; }
-  .scene { min-height: 0; padding: var(--s-5) 0; break-inside: avoid; }
+  .caption { opacity: 1; transform: none; }
+  .scene::after { display: none; }
+  .js .pin, .pin { position: static; height: auto; min-height: 0; padding: var(--s-5) 0; break-inside: avoid; }
 }
+
+/* ---------- People: the name of a light ---------- */
+
+.people-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  margin: -34px 0 0 14px;
+  padding: var(--s-1) var(--s-3);
+  border: 1px solid rgba(243, 239, 232, .4);
+  border-radius: 999px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.people-tag[hidden] { display: none; }

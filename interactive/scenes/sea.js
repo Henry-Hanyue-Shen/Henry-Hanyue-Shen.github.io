@@ -1,5 +1,7 @@
 // Scene 03, the sea. A field of particles riding a sum of deep-water waves, seen
-// from just above the surface. One slider sets the significant wave height.
+// from just above the surface. The significant wave height follows the scroll
+// through the scene, the slider, or a drag up and down on the water; a click drops
+// a stone, and its ring runs out across the surface.
 // State names and height bands follow the WMO sea state code (table 3700).
 
 const STATES = [
@@ -12,6 +14,12 @@ const STATES = [
   { upTo: 6, name: "Very rough", band: "4 to 6 m" },
 ];
 const MAX_HEIGHT = 6;
+
+// A dropped stone: one ring that runs outward, widening and dying away.
+const RING_SPEED = 1.15;
+const RING_LIFE = 4.2;
+const RING_HEIGHT = 0.075;
+const RING_RIPPLE = 10;
 
 // Weights sum to 1. Frequency follows the deep-water rule, omega proportional to sqrt(k).
 const WAVES = [
@@ -86,9 +94,11 @@ export default function create(env) {
   let target = 1.5;
   let height = 1.5;
   let shownState = -1;
-  let demoClock = -1;
+  let lastProgress = -1;
   let drawn = false;
   let sunDrawn = false;
+  const stones = [0, 1, 2].map(() => ({ x: 0, z: 0, age: RING_LIFE }));
+  let nextStone = 0;
 
   function describe() {
     const index = stateFor(target);
@@ -102,10 +112,7 @@ export default function create(env) {
 
   function setTarget(value, fromVisitor) {
     target = Math.max(0, Math.min(MAX_HEIGHT, value));
-    if (fromVisitor) {
-      demoClock = -1;
-      env.interact();
-    }
+    if (fromVisitor) env.interact();
     slider.value = String(target);
     describe();
     drawn = false;
@@ -114,20 +121,29 @@ export default function create(env) {
   slider.addEventListener("input", () => setTarget(Number(slider.value), true));
   describe();
 
-  function demoHeight(t) {
-    if (t < 0.8) return 0.6;
-    if (t < 5.5) return 4.8;
-    return 1.6;
+  // Where the ray through a window point meets the still water, or null.
+  function onWater(x, y) {
+    const ray = env.ray(x, y);
+    if (ray.direction[1] > -1e-3) return null;
+    const s = -ray.origin[1] / ray.direction[1];
+    const hit = [ray.origin[0] + s * ray.direction[0], ray.origin[2] + s * ray.direction[2]];
+    const distance = camera.eye[2] - hit[1];
+    return distance > 0.4 && distance < 16 ? hit : null;
   }
 
   function update(data, t, dt) {
-    if (demoClock >= 0) {
-      demoClock += dt;
-      setTarget(demoHeight(demoClock), false);
-      if (demoClock > 9) demoClock = -1;
+    // In a tall narrow window the same lines of particles are packed into less
+    // width, so they are drawn dimmer there.
+    const shape = window.innerWidth / window.innerHeight;
+    formation.gain = 1.5 * (0.45 + 0.55 * Math.min(1, shape / 1.4));
+    let ringing = false;
+    for (const stone of stones) {
+      if (stone.age >= RING_LIFE) continue;
+      stone.age += dt;
+      ringing = true;
     }
     if (env.reduced) {
-      if (drawn) return false;
+      if (drawn && !ringing) return false;
       height = target;
     } else {
       height += (target - height) * (1 - Math.exp(-dt * 2.2));
@@ -195,24 +211,75 @@ export default function create(env) {
       data[o + 3] = fade[i] * (broken ? 2.4 : 0.34 + glint * facing * facing) + lit;
       data[o + 4] = broken ? 0 : Math.min(1, path[i] * 1.4);
     }
+
+    // The rings of dropped stones, added on top. Only the particles inside a
+    // ring's band are touched, and the band is found without a square root.
+    for (const stone of stones) {
+      if (stone.age >= RING_LIFE) continue;
+      const left = 1 - stone.age / RING_LIFE;
+      const radius = RING_SPEED * stone.age;
+      const half = 0.3 + 0.16 * stone.age;
+      const inner = Math.max(0, radius - half);
+      const inner2 = inner * inner;
+      const outer2 = (radius + half) * (radius + half);
+      const lift = RING_HEIGHT * left * left;
+      const sx = stone.x;
+      const sz = stone.z;
+      for (let i = SUN; i < n; i += 1) {
+        const dx = baseX[i] - sx;
+        const dz = baseZ[i] - sz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < inner2 || d2 > outer2) continue;
+        const off = Math.sqrt(d2) - radius;
+        const q = off / half;
+        const bump = (1 - q * q) * (1 - q * q);
+        const wave = bump * SINE[(((off * RING_RIPPLE * TO_INDEX) | 0) + QUARTER) & MASK];
+        const o = i * 5;
+        data[o + 1] += lift * wave;
+        data[o + 3] += 1.6 * left * bump * (wave > 0 ? wave : 0) * fade[i];
+      }
+    }
     return true;
   }
 
-  return {
+  const formation = {
     camera,
     fill: true,
     centreY: 0.6,
-    belowCaption: 0.1,
     palette: { base: [0.72, 0.87, 1.0], accent: [1.0, 0.42, 0.4] },
     gain: 1.5,
     size: 1.15,
     update,
+    // Scrolling through the scene takes the sea from nearly calm to rough.
+    progress(p) {
+      if (p === lastProgress) return;
+      lastProgress = p;
+      const eased = p * p * (3 - 2 * p);
+      setTarget(Math.round((0.3 + 4.3 * eased) * 20) / 20, false);
+    },
+    // Dragging up raises the sea, dragging down calms it.
+    drag(dx, dy) {
+      if (dy !== 0) setTarget(target - dy * 0.012, true);
+    },
+    // A click on the water drops a stone there.
+    tap(x, y) {
+      const hit = onWater(x, y);
+      if (!hit || env.reduced) return;
+      const stone = stones[nextStone];
+      nextStone = (nextStone + 1) % stones.length;
+      stone.x = hit[0];
+      stone.z = hit[1];
+      stone.age = 0;
+      env.interact();
+    },
     start() {
       drawn = false;
       sunDrawn = false;
+      lastProgress = -1;
     },
-    demo() {
-      if (!env.reduced) demoClock = 0;
+    stop() {
+      for (const stone of stones) stone.age = RING_LIFE;
     },
   };
+  return formation;
 }

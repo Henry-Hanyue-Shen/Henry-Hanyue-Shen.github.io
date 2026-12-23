@@ -1,6 +1,7 @@
 // Scene 05, being wrong. Behind the cards the particles form a Möbius band, a
 // surface with one side and one edge: follow it round and you arrive on the back
 // of where you started. The cards themselves are plain buttons in index.html.
+// Scrolling through the scene turns them over one by one; a click turns any of them.
 
 export default function create(env) {
   const n = env.count;
@@ -28,7 +29,9 @@ export default function create(env) {
   // ---------- The cards ----------
 
   const cards = [...env.stage.querySelectorAll(".card")];
-  let timers = [];
+  // How far through the scene each card goes over by itself.
+  const TURN_AT = [0.3, 0.52, 0.74];
+  let turnedByScroll = 0;
 
   function setTurned(card, turned) {
     card.setAttribute("aria-pressed", String(turned));
@@ -36,15 +39,9 @@ export default function create(env) {
     card.querySelector(".card-back").setAttribute("aria-hidden", String(!turned));
   }
 
-  function cancelDemo() {
-    timers.forEach(id => window.clearTimeout(id));
-    timers = [];
-  }
-
   cards.forEach(card => {
     setTurned(card, false);
     card.addEventListener("click", () => {
-      cancelDemo();
       env.interact();
       const turned = card.getAttribute("aria-pressed") !== "true";
       setTurned(card, turned);
@@ -71,6 +68,14 @@ export default function create(env) {
       pending = false;
       return true;
     },
+    progress(p) {
+      let count = 0;
+      while (count < cards.length && p > TURN_AT[Math.min(count, TURN_AT.length - 1)]) count += 1;
+      if (count === turnedByScroll) return;
+      spin += count > turnedByScroll ? 1.6 : -1.6;
+      turnedByScroll = count;
+      cards.forEach((card, i) => setTurned(card, i < count));
+    },
     drag(dx) {
       turn -= dx * 0.006;
     },
@@ -78,20 +83,8 @@ export default function create(env) {
       pending = true;
     },
     stop() {
-      cancelDemo();
-    },
-    // Playing by itself, the scene turns each card in order.
-    demo() {
-      cancelDemo();
+      turnedByScroll = 0;
       cards.forEach(card => setTurned(card, false));
-      cards.forEach((card, i) => {
-        timers.push(
-          window.setTimeout(() => {
-            setTurned(card, true);
-            spin += 1.6;
-          }, 1800 + i * 3200)
-        );
-      });
     },
   };
 }

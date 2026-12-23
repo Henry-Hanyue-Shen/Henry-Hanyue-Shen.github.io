@@ -1,4 +1,5 @@
 // Closing scene. The particles settle into a slow spiral behind the last lines.
+// It is first seen from above; scrolling to the end lowers the view to its side.
 
 export default function create(env) {
   const n = env.count;
@@ -39,6 +40,9 @@ export default function create(env) {
 
   let pending = true;
   let turn = 0;
+  let spin = 0;
+  let drop = 0;
+  let dropTarget = 0;
 
   return {
     camera,
@@ -48,14 +52,29 @@ export default function create(env) {
     centreY: width => (width < 960 ? 0.74 : 0.5),
     gain: 0.42,
     update(data, t, dt) {
-      // The spiral turns because the camera circles it.
+      // The spiral turns because the camera circles it; a drag adds to the turn.
+      const push = spin * (1 - Math.exp(-dt * 3));
+      spin -= push;
       if (!env.reduced) turn += dt * 0.07;
-      camera.eye[0] = Math.sin(turn) * 3.0;
-      camera.eye[2] = Math.cos(turn) * 3.0;
+      turn += push;
+      drop = env.reduced ? dropTarget : drop + (dropTarget - drop) * (1 - Math.exp(-dt * 4));
+      const eased = drop * drop * (3 - 2 * drop);
+      // From 54 degrees above the plane down to 24, at a constant distance.
+      const tilt = 0.42 + 0.53 * (1 - eased);
+      const reach = 3.29;
+      camera.eye[0] = Math.sin(turn) * Math.cos(tilt) * reach;
+      camera.eye[1] = Math.sin(tilt) * reach;
+      camera.eye[2] = Math.cos(turn) * Math.cos(tilt) * reach;
       if (!pending) return false;
       data.set(shape);
       pending = false;
       return true;
+    },
+    progress(p) {
+      dropTarget = p;
+    },
+    drag(dx) {
+      spin -= dx * 0.006;
     },
     start() {
       pending = true;

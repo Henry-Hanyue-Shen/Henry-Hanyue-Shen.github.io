@@ -5,7 +5,9 @@
 
 const MAX_HEIGHT = 3;
 const FLOOR = 32 / 3;
-const TURN_RATE = 0.2;
+const INITIAL_YAW = -0.62;
+const INITIAL_TILT = 0.2;
+const TURN = 2.6; // the original 0.2 radians per second over the 13-second passage
 const MAX_TILT = 1.1;
 
 // Where each body sits, its largest radius, and its part of the particles.
@@ -232,8 +234,12 @@ export default function create(env) {
   const home = settle(n);
   const anchors = new Float64Array(2 * ANCHORS * 3);
   const placed = new Float64Array(2 * ANCHORS * 3);
-  const glow = new Float32Array(2 * GROUPS).fill(1);
+  const normals = FACES.map(faces => faces.map(() => [0, 0, 0]));
+  const baseGlow = new Float32Array(2 * GROUPS).fill(1);
+  const baseTint = new Float32Array(2 * GROUPS);
+  const glow = new Float32Array(2 * GROUPS);
   const tint = new Float32Array(2 * GROUPS);
+  const spread = new Float32Array(2 * GROUPS);
 
   const ui = document.createElement("div");
   ui.className = "scene-ui";
@@ -252,15 +258,20 @@ export default function create(env) {
   const output = ui.querySelector("output");
   const valueEl = ui.querySelector(".readout-value");
   const noteEl = ui.querySelector(".readout-note");
+  const readout = ui.querySelector(".readout");
+  const pairEl = document.createElement("span");
+  pairEl.className = "readout-note";
 
   let target = 1;
   let height = 1;
-  let yaw = -0.62;
+  let yaw = INITIAL_YAW;
   let yawTarget = yaw;
-  let tilt = 0.2;
+  let tilt = INITIAL_TILT;
   let tiltTarget = tilt;
-  let demoClock = -1;
-  let demoFrom = 1;
+  let support = 0;
+  let selected = -1;
+  let hovered = -1;
+  let mouse = null;
   let drawn = false;
 
   const ratioText = product => (product / FLOOR).toFixed(3);
@@ -288,6 +299,7 @@ export default function create(env) {
     height = value;
     const bodies = bodiesFor(height);
     const scales = scalesFor(height);
+    support = scales[0] * scales[1];
     const accent = smooth(height / 0.35);
     bodies.forEach((points, s) => {
       const all = [...points, ...FACES[s].map(loop => centreOf(points, loop))];
@@ -300,13 +312,13 @@ export default function create(env) {
       });
       EDGES[s].forEach((edge, g) => {
         const marked = isMarked[s](edge);
-        tint[s * GROUPS + g] = marked ? accent : 0;
-        glow[s * GROUPS + g] = (vanishes[s](edge) ? accent : 1) * (marked ? 1 + 0.3 * accent : 1);
+        baseTint[s * GROUPS + g] = marked ? accent : 0;
+        baseGlow[s * GROUPS + g] = (vanishes[s](edge) ? accent : 1) * (marked ? 1 + 0.3 * accent : 1);
       });
     });
     [0, 4].forEach(apex => {
-      tint[22 + apex] = accent;
-      glow[22 + apex] = 1 + 0.5 * accent;
+      baseTint[22 + apex] = accent;
+      baseGlow[22 + apex] = 1 + 0.5 * accent;
     });
 
     const product = productOf(bodies);
@@ -329,69 +341,151 @@ export default function create(env) {
       placed[o + 1] = anchors[o + 1] * ct - z * st;
       placed[o + 2] = spot.z + anchors[o + 1] * st + z * ct;
     }
-    FACES.forEach((faces, s) => faces.forEach((loop, f) => {
-      // Summed around the whole face, since two corners of a dual face meet at A = 0.
-      const from = i => {
-        const o = (s * ANCHORS + i) * 3;
-        const c = (s * ANCHORS + 8 + f) * 3;
-        return [placed[o] - placed[c], placed[o + 1] - placed[c + 1], placed[o + 2] - placed[c + 2]];
-      };
-      const normal = [0, 0, 0];
-      loop.forEach((i, k) => {
-        const part = cross(from(i), from(loop[(k + 1) % loop.length]));
-        for (let axis = 0; axis < 3; axis += 1) normal[axis] += part[axis];
-      });
+    // Both bodies turn together. Corner f of the other body is the rotated
+    // normal of face f, scaled so its dot product on the face is scales[0] * scales[1].
+    normals.forEach((faces, s) => faces.forEach((normal, f) => {
+      const other = PLACES[1 - s];
+      const o = ((1 - s) * ANCHORS + f) * 3;
+      normal[0] = placed[o] - other.x;
+      normal[1] = placed[o + 1];
+      normal[2] = placed[o + 2] - other.z;
       const facing = (-0.42 * normal[0] + 0.6 * normal[1] + 0.68 * normal[2]) / length(normal);
-      glow[s * GROUPS + 14 + f] = 0.5 + 0.9 * Math.max(0, facing) ** 2;
+      baseGlow[s * GROUPS + 14 + f] = 0.5 + 0.9 * Math.max(0, facing) ** 2;
     }));
   }
 
+  // Clip the ray to all eight half-spaces. An id is the body number times
+  // eight plus the entering face, so it survives every change of height.
+  function pick(x, y) {
+    const { origin, direction } = env.ray(x, y);
+    let nearest = Infinity;
+    let id = -1;
+    for (let s = 0; s < 2; s += 1) {
+      const spot = PLACES[s];
+      const from = [origin[0] - spot.x, origin[1], origin[2] - spot.z];
+      let enter = 0;
+      let exit = nearest;
+      let face = -1;
+      for (let f = 0; f < 8; f += 1) {
+        const normal = normals[s][f];
+        const distance = support - dot(normal, from);
+        const speed = dot(normal, direction);
+        if (Math.abs(speed) < 1e-12) {
+          if (distance < -1e-12) exit = -1;
+        } else if (speed < 0) {
+          const at = distance / speed;
+          if (at > enter) {
+            enter = at;
+            face = f;
+          }
+        } else {
+          exit = Math.min(exit, distance / speed);
+        }
+        if (enter > exit) break;
+      }
+      if (face < 0 || enter > exit || enter >= nearest) continue;
+      // At the cube, remember which half of the square will split off under the finger.
+      if (s === 0 && height === 0 && face % 4 === 2) {
+        const across = sub(normals[1][face - 1], normals[1][face]);
+        if (dot(across, from) + enter * dot(across, direction) < 0) face += 1;
+      }
+      nearest = enter;
+      id = s * 8 + face;
+    }
+    return id;
+  }
+
+  function select(id) {
+    selected = id;
+    if (id < 0) {
+      pairEl.remove();
+    } else {
+      pairEl.textContent = id < 8 ? "Facet ↔ dual vertex" : "Dual facet ↔ vertex";
+      readout.append(pairEl);
+    }
+    drawn = false;
+  }
+
+  function preview(id) {
+    if (id === hovered) return;
+    hovered = id;
+    env.stage.style.cursor = id < 0 ? "" : "pointer";
+    drawn = false;
+  }
+
+  function highlight(id, strength) {
+    const s = id < 8 ? 0 : 1;
+    const f = id % 8;
+    function light(i) {
+      const face = s * GROUPS + 14 + i;
+      const corner = (1 - s) * GROUPS + 22 + i;
+      tint[face] = strength;
+      tint[corner] = Math.max(baseTint[corner], strength);
+      glow[face] = baseGlow[face] + 1.6 * strength;
+      glow[corner] = baseGlow[corner] + 1.8 * strength;
+      // Widen the knot so the accent shows around its bright core.
+      spread[corner] = 1 + 2 * strength;
+    }
+    light(f);
+    // Two triangles and their coincident dual vertices form one pair at A = 0.
+    if (s === 0 && height === 0 && f % 4 >= 2) light(f ^ 1);
+  }
+
+  env.stage.addEventListener("pointermove", event => {
+    if (event.pointerType !== "mouse") return;
+    if (event.target.closest(".control")) {
+      mouse = null;
+      preview(-1);
+      return;
+    }
+    mouse = [event.clientX, event.clientY];
+    preview(pick(mouse[0], mouse[1]));
+  });
+  env.stage.addEventListener("pointerleave", event => {
+    if (event.pointerType !== "mouse") return;
+    mouse = null;
+    preview(-1);
+  });
+
   slider.addEventListener("input", () => {
-    demoClock = -1;
     env.interact();
     setTarget(Number(slider.value));
   });
   setHeight(height);
+  place();
   describe();
 
-  function demoHeight(t) {
-    if (t < 2.1) return demoFrom * (1 - smooth(t / 1.6));
-    if (t < 5.2) return 2 * smooth((t - 2.1) / 2.8);
-    return 2 - smooth((t - 5.2) / 2);
-  }
-
   function update(data, t, dt) {
-    if (demoClock >= 0) {
-      demoClock += dt;
-      setTarget(demoHeight(demoClock));
-      if (demoClock > 7.2) demoClock = -1;
+    if (height !== target || yaw !== yawTarget || tilt !== tiltTarget) {
+      const lag = env.reduced ? 0 : Math.exp(-dt * 9);
+      yaw = Math.abs(yawTarget - yaw) < 1e-6 ? yawTarget : yawTarget + (yaw - yawTarget) * lag;
+      tilt = Math.abs(tiltTarget - tilt) < 1e-6 ? tiltTarget : tiltTarget + (tilt - tiltTarget) * lag;
+      if (height !== target) {
+        const next = height + (target - height) * (1 - Math.exp(-dt * 5));
+        setHeight(env.reduced || Math.abs(target - next) < 5e-4 ? target : next);
+      }
+      place();
+      drawn = false;
     }
-    if (env.reduced) {
-      if (drawn) return false;
-      yaw = yawTarget;
-      tilt = tiltTarget;
-    } else {
-      yawTarget += dt * TURN_RATE;
-      const follow = 1 - Math.exp(-dt * 9);
-      yaw += (yawTarget - yaw) * follow;
-      tilt += (tiltTarget - tilt) * follow;
-    }
-    if (height !== target) {
-      const next = height + (target - height) * (1 - Math.exp(-dt * 5));
-      setHeight(env.reduced || Math.abs(target - next) < 5e-4 ? target : next);
-    }
+    if (mouse) preview(pick(mouse[0], mouse[1]));
+    if (drawn) return false;
     drawn = true;
-    place();
+    glow.set(baseGlow);
+    tint.set(baseTint);
+    spread.fill(1);
+    if (hovered >= 0 && hovered !== selected) highlight(hovered, 0.58);
+    if (selected >= 0) highlight(selected, 1);
 
     const { a, b, c, u, v, energy, group } = home;
     for (let i = 0; i < n; i += 1) {
       const pa = a[i] * 3;
       const pb = b[i] * 3;
       const pc = c[i] * 3;
-      const wb = u[i];
-      const wc = v[i];
-      const wa = 1 - wb - wc;
       const g = group[i];
+      const scale = spread[g] === 1 ? 1 : Math.min(spread[g], 1 / (u[i] + v[i]));
+      const wb = u[i] * scale;
+      const wc = v[i] * scale;
+      const wa = 1 - wb - wc;
       const spot = PLACES[g < GROUPS ? 0 : 1];
       const z = placed[pa + 2] * wa + placed[pb + 2] * wb + placed[pc + 2] * wc;
       const o = i * 5;
@@ -408,24 +502,32 @@ export default function create(env) {
   return {
     camera,
     update,
+    progress(p) {
+      setTarget(2.5 * smooth(p));
+      yawTarget = INITIAL_YAW + (env.reduced ? 0 : TURN * p);
+      tiltTarget = INITIAL_TILT;
+    },
+    tap(x, y) {
+      const id = pick(x, y);
+      if (id === selected) return;
+      env.interact();
+      select(id);
+    },
     drag(dx, dy) {
-      demoClock = -1;
+      const next = Math.max(-MAX_TILT, Math.min(MAX_TILT, tiltTarget + dy * 0.008));
+      if (!dx && next === tiltTarget) return;
+      env.interact();
       yawTarget += dx * 0.008;
-      tiltTarget = Math.max(-MAX_TILT, Math.min(MAX_TILT, tiltTarget + dy * 0.008));
+      tiltTarget = next;
       drawn = false;
     },
     start() {
       drawn = false;
     },
     stop() {
-      if (demoClock < 0) return;
-      demoClock = -1;
-      setTarget(1);
-    },
-    demo() {
-      if (env.reduced) return;
-      demoFrom = target;
-      demoClock = 0;
+      mouse = null;
+      preview(-1);
+      select(-1);
     },
   };
 }

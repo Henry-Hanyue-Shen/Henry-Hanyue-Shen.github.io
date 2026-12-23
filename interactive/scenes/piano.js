@@ -22,14 +22,14 @@ const NOTES = [
 
 const MIDDLE_C = 261.63;
 const RING = 1.7; // seconds a note takes to die away
-const DEMO = [0, 4, 7, 12, 7, 4, 0];
-const DEMO_GAP = 0.6;
+const SEQUENCE = [0, 4, 7, 12, 7, 4, 0, 7, 0];
 const FIRST_FIGURE = 7; // the figure lying on the plate before any key is pressed
 
 const HALF = 0.92; // half the plate's side; u and v are x and z mapped to [0, 1]
 const LOW = 0.008; // sand stops just short of the rim
 const HIGH = 1 - LOW;
 const REST = 2.6; // seconds after a strike by which everything lies still
+const CHORD_SETTLE = 1; // seconds until the two-mode figure stops moving across the plate
 const SAND = 0;
 const SHEET = 1;
 const RIM = 2;
@@ -60,10 +60,11 @@ const smooth = (lo, hi, value) => {
 
 // Length of the nodal lines on the unit square, from sign changes along a grid
 // (Crofton: length = pi / 4 times crossings times the spacing).
-function nodalLength(table) {
+function nodalLength(table, second) {
   const grid = 128;
   const at = i => Math.round(((i + 0.37) / grid) * STEPS) * 4;
-  const f = (i, j) => table[at(i)] * table[at(j) + 1] - table[at(i) + 1] * table[at(j)];
+  const wave = (t, a, b) => t[a] * t[b + 1] - t[a + 1] * t[b];
+  const f = (i, j) => wave(table, at(i), at(j)) + (second ? wave(second, at(i), at(j)) : 0);
   let crossings = 0;
   for (let i = 0; i < grid - 1; i += 1) {
     for (let j = 0; j < grid - 1; j += 1) {
@@ -75,13 +76,13 @@ function nodalLength(table) {
   return (Math.PI / 4) * crossings / grid;
 }
 
-// Short figures get wider, dimmer lines, so all thirteen look equally bright.
-const FIGURES = NOTES.map(note => {
-  const table = tabulate(...note.mode);
-  const length = nodalLength(table);
+// Short figures get wider, dimmer lines, so all the figures look equally bright.
+function makeFigure(table, second = null) {
+  const length = nodalLength(table, second);
   const width = clamp(0.07 / length, 0.0065, 0.013);
-  return { table, length, width, glow: 0.8 * clamp((width * length) / 0.07, 0.4, 1) };
-});
+  return { table, second, length, width, glow: 0.8 * clamp((width * length) / 0.07, 0.4, 1) };
+}
+const FIGURES = NOTES.map(note => makeFigure(tabulate(...note.mode)));
 
 export default function create(env) {
   const count = env.count;
@@ -98,6 +99,9 @@ export default function create(env) {
   const y = new Float32Array(count);
   const side = new Float32Array(count); // where across a line's width a grain rests
   const shine = new Float32Array(count);
+  const jolts = new Float64Array(5 * (NOISE_MASK + 1));
+  const chordWave = new Float32Array(count);
+  const chordLight = new Float32Array(count);
 
   // Most particles are sand. A few draw the plate itself: a faint weave that shows
   // it vibrating, and its rim. Sand starts from evenly spread home positions (a
@@ -133,24 +137,46 @@ export default function create(env) {
   let dirty = true;
   let turn = 0;
   let turnTarget = 0;
-  let demoClock = -1;
-  let demoIndex = 0;
+  let passage = -1;
+  let scrollAngle = 0;
+  const chords = new Map();
+  const resting = new Map();
+  const held = new Map();
+  const flashes = new Array(NOTES.length);
   let listening = false;
   let audio = null;
   let output = null;
 
   // ---------- Sand ----------
 
+  // The same 2048 noise samples repeat across the plate. Scale them once per frame.
+  function prepareJolts(tremor, hop) {
+    const frame = passage < 0 ? (Math.random() * NOISE_MASK) | 0 : (age * 1000) | 0;
+    for (let i = 0; i <= NOISE_MASK; i += 1) {
+      const k = i * 5;
+      jolts[k] = 0.03 * NOISE[(i + offset) & NOISE_MASK];
+      jolts[k + 1] = 0.03 * NOISE[(i + offset + 1001) & NOISE_MASK];
+      jolts[k + 2] = tremor * NOISE[(i * 3 + frame) & NOISE_MASK];
+      jolts[k + 3] = tremor * NOISE[(i * 5 + frame) & NOISE_MASK];
+      jolts[k + 4] = hop * (0.55 + 0.45 * NOISE[(i * 7 + offset) & NOISE_MASK]);
+    }
+  }
+
   // One frame of motion. f / |grad f| estimates the distance to the nearest nodal
-  // line, so each grain walks down the gradient by part of that distance. It cannot
-  // get stuck on the way: laplacian f = -const * f, so |f| has no minimum but zero.
+  // line, so each grain walks down the gradient by part of that distance. For a
+  // chord add both fields and both gradients before taking the distance.
   //   pull   0 to 1, how far grains return toward their (shaken) home positions
   //   step   0 to 1, how much of the remaining distance to a line is covered
   //   reach  longest move allowed
   function advance(data, { pull, step, reach, tremor, hop, sway, follow, sheetGlow }) {
-    const { table, width } = figure;
-    const light = figure.glow;
-    const frame = (Math.random() * NOISE_MASK) | 0;
+    const { table, second, width, glow } = figure;
+    const shaking = pull > 0 || tremor > 0 || hop > 0;
+    if (shaking) prepareJolts(tremor, hop);
+    // Unlike one eigenmode, a sum can trap grains at nonzero local minima
+    // of |f|. Fade those out as the chord settles.
+    const settled = second ? smooth(0.5, CHORD_SETTLE, age) : 0;
+    const floor = 0.35 * (1 - settled);
+    const falloff = 13 + 37 * settled;
 
     for (let i = 0; i < count; i += 1) {
       let a = u[i];
@@ -161,34 +187,38 @@ export default function create(env) {
       const cma = table[ia + 1];
       const cnb = table[ib];
       const cmb = table[ib + 1];
-      const f = cna * cmb - cma * cnb;
+      let f = cna * cmb - cma * cnb;
+      if (second) f += second[ia] * second[ib + 1] - second[ia + 1] * second[ib];
       const size = Math.abs(f);
       const kind = role[i];
       let height = sway * f;
       let energy;
 
       if (kind === SAND) {
-        const ga = table[ia + 2] * cmb - table[ia + 3] * cnb;
-        const gb = cna * table[ib + 3] - cma * table[ib + 2];
+        let ga = table[ia + 2] * cmb - table[ia + 3] * cnb;
+        let gb = cna * table[ib + 3] - cma * table[ib + 2];
+        if (second) {
+          ga += second[ia + 2] * second[ib + 1] - second[ia + 3] * second[ib];
+          gb += second[ia] * second[ib + 3] - second[ia + 1] * second[ib + 2];
+        }
         const inverse = 1 / (Math.sqrt(ga * ga + gb * gb) + 1e-4);
         const left = f * inverse - side[i] * width;
         const move = Math.max(-reach, Math.min(reach, left * step)) * inverse;
         a -= move * ga;
         b -= move * gb;
-        if (pull > 0) {
-          a += (homeU[i] + 0.03 * NOISE[(i + offset) & NOISE_MASK] - a) * pull;
-          b += (homeV[i] + 0.03 * NOISE[(i + offset + 1001) & NOISE_MASK] - b) * pull;
-        }
-        if (tremor > 0) {
-          a += tremor * size * NOISE[(i * 3 + frame) & NOISE_MASK];
-          b += tremor * size * NOISE[(i * 5 + frame) & NOISE_MASK];
+        if (shaking) {
+          const k = (i & NOISE_MASK) * 5;
+          a += (homeU[i] + jolts[k] - a) * pull;
+          b += (homeV[i] + jolts[k + 1] - b) * pull;
+          a += size * jolts[k + 2];
+          b += size * jolts[k + 3];
+          height += size * jolts[k + 4];
         }
         a = Math.max(LOW, Math.min(HIGH, a));
         b = Math.max(LOW, Math.min(HIGH, b));
         u[i] = a;
         v[i] = b;
-        if (hop > 0) height += hop * size * (0.55 + 0.45 * NOISE[(i * 7 + offset) & NOISE_MASK]);
-        energy = light * shine[i] * Math.max(0.35, 1 - 13 * Math.abs(left));
+        energy = glow * shine[i] * Math.max(floor, 1 - falloff * Math.abs(left));
       } else {
         energy = kind === RIM ? 0.6 * shine[i] : shine[i] * (0.16 + sheetGlow * size);
       }
@@ -196,6 +226,10 @@ export default function create(env) {
       height = y[i] + (height - y[i]) * follow;
       y[i] = height;
       if (data) {
+        if (settled === 1) {
+          chordWave[i] = f;
+          chordLight[i] = energy;
+        }
         const o = i * 5;
         data[o] = (2 * a - 1) * HALF;
         data[o + 1] = height;
@@ -210,43 +244,86 @@ export default function create(env) {
 
   // Straight to the finished figure, for the first view and for reduced motion.
   function layFigure() {
-    u.set(homeU);
-    v.set(homeV);
-    for (let k = 0; k < 24; k += 1) advance(null, { ...still, step: 0.85, reach: 0.06 });
+    const cached = resting.get(figure);
+    if (cached) {
+      u.set(cached.u);
+      v.set(cached.v);
+      y.fill(0);
+    } else {
+      u.set(homeU);
+      v.set(homeV);
+      const settle = { ...still, step: 0.85, reach: 0.06 };
+      for (let k = 0; k < 24; k += 1) advance(null, settle);
+      // Four slots cover the scroll sequence without storing a cloud per chord.
+      if (env.reduced) {
+        if (resting.size === 4) resting.delete(resting.keys().next().value);
+        resting.set(figure, { u: u.slice(), v: v.slice() });
+      }
+    }
     age = REST;
     dirty = true;
   }
 
+  // Once the chord's lines have settled, only the vertical vibration and
+  // the light on the sheet remain. Reuse the field sampled on those lines.
+  function ringChord(data, sway, follow, sheetGlow) {
+    for (let i = 0; i < count; i += 1) {
+      const o = i * 5;
+      const f = chordWave[i];
+      y[i] += (sway * f - y[i]) * follow;
+      data[o] = (2 * u[i] - 1) * HALF;
+      data[o + 1] = y[i];
+      data[o + 2] = (2 * v[i] - 1) * HALF;
+      data[o + 3] = role[i] === SHEET ? shine[i] * (0.16 + sheetGlow * Math.abs(f)) : chordLight[i];
+      data[o + 4] = 0;
+    }
+  }
+
   function shake(data, dt) {
+    // Finish the return home once per scroll strike. The new lines then
+    // receive the same grains whether we arrived from above or below.
+    const reset = passage >= 0 && age < 0.2 && age + dt >= 0.2;
+    const settled = figure.second && age >= CHORD_SETTLE;
     age += dt;
     const flow = smooth(0.1, 0.34, age);
     const swell = 1 - Math.exp(-age * 12);
     const ringing = swell * Math.exp(-age * 2.2) * (1 - smooth(1.5, 2.2, age));
+    const sway = 0.05 * ringing * Math.cos(omega * age);
+    const follow = 1 - Math.exp(-dt * 28);
+    if (settled) {
+      ringChord(data, sway, follow, 0.3 * ringing);
+      return;
+    }
     const lift = clamp(age / 0.42, 0, 1);
     advance(data, {
-      pull: age < 0.28 ? 1 - Math.exp(-dt * 17 * (1 - smooth(0.08, 0.28, age))) : 0,
-      step: 1 - Math.exp(-dt * 11 * flow),
+      pull: reset ? 1 : 1 - Math.exp(-dt * 17 * (1 - smooth(0.08, 0.28, age))),
+      step: figure.second && age >= CHORD_SETTLE ? 0 : 1 - Math.exp(-dt * 11 * flow),
       reach: dt * flow * clamp(6 / figure.length, 0.7, 1.8),
-      tremor: age < 0.6 ? 0.03 * Math.sqrt(dt) * Math.exp(-age * 5) : 0,
+      tremor: !reset && age < 0.6 ? 0.03 * Math.sqrt(dt) * Math.exp(-age * 5) : 0,
       hop: 0.18 * lift * (1 - lift),
-      sway: 0.05 * ringing * Math.cos(omega * age),
-      follow: 1 - Math.exp(-dt * 28),
+      sway,
+      follow,
       sheetGlow: 0.3 * ringing,
     });
   }
 
-  function strike(index, { silent = false } = {}) {
-    const button = buttons[index];
-    button.classList.add("is-down");
-    window.setTimeout(() => button.classList.remove("is-down"), 180);
-    if (!silent) sound(NOTES[index].semitone);
-    figure = FIGURES[index];
+  function figureFor(index, other) {
+    if (other < 0) return FIGURES[index];
+    const lo = Math.min(index, other);
+    const hi = Math.max(index, other);
+    const id = lo * NOTES.length + hi;
+    if (!chords.has(id)) chords.set(id, makeFigure(FIGURES[lo].table, FIGURES[hi].table));
+    return chords.get(id);
+  }
+
+  function vibrate(next, index) {
+    figure = next;
     if (env.reduced) {
       layFigure();
       return;
     }
     age = 0;
-    offset = (Math.random() * NOISE_MASK) | 0;
+    offset = passage < 0 ? (Math.random() * NOISE_MASK) | 0 : passage * 251;
     omega = 11 + 0.6 * index;
   }
 
@@ -265,8 +342,13 @@ export default function create(env) {
     button.textContent = note.key.toUpperCase();
     button.addEventListener("pointerdown", event => {
       event.preventDefault();
-      play(index);
+      button.setPointerCapture(event.pointerId);
+      play(index, event.pointerId);
     });
+    const lift = event => release(event.pointerId);
+    button.addEventListener("pointerup", lift);
+    button.addEventListener("pointercancel", lift);
+    button.addEventListener("lostpointercapture", lift);
     // Keyboard and assistive activation arrive as click with no pointer detail.
     button.addEventListener("click", event => {
       if (event.detail === 0) play(index);
@@ -277,10 +359,47 @@ export default function create(env) {
   keys.append(...buttons.filter((_, i) => !NOTES[i].black), ...buttons.filter((_, i) => NOTES[i].black));
   env.stage.append(keys);
 
-  function play(index) {
-    demoClock = -1;
+  function unlight(index) {
+    window.clearTimeout(flashes[index]);
+    buttons[index].classList.remove("is-down");
+  }
+
+  function flash(index) {
+    window.clearTimeout(flashes[index]);
+    buttons[index].classList.add("is-down");
+    flashes[index] = window.setTimeout(() => unlight(index), 180);
+  }
+
+  function otherKey(index) {
+    let other = -1;
+    for (const key of held.values()) {
+      if (key !== index) other = key;
+    }
+    return other;
+  }
+
+  function play(index, source) {
     env.interact();
-    strike(index);
+    if (passage >= 0) unlight(SEQUENCE[passage]);
+    passage = -1;
+    if (source !== undefined) held.set(source, index);
+    flash(index);
+    sound(NOTES[index].semitone);
+    vibrate(figureFor(index, source === undefined ? -1 : otherKey(index)), index);
+  }
+
+  function release(source) {
+    if (!held.delete(source) || !held.size) return;
+    const index = otherKey(-1);
+    const next = figureFor(index, otherKey(index));
+    if (next === figure) return;
+    env.interact();
+    vibrate(next, index);
+  }
+
+  function resetKeys() {
+    held.clear();
+    buttons.forEach((_, i) => unlight(i));
   }
 
   function onKeydown(event) {
@@ -288,7 +407,11 @@ export default function create(env) {
     const tag = event.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA") return;
     const index = NOTES.findIndex(note => note.key === event.key.toLowerCase());
-    if (index >= 0) play(index);
+    if (index >= 0) play(index, event.key.toLowerCase());
+  }
+
+  function onKeyup(event) {
+    release(event.key.toLowerCase());
   }
 
   // ---------- Sound ----------
@@ -342,20 +465,28 @@ export default function create(env) {
 
   // ---------- Formation ----------
 
-  function stepDemo(dt) {
-    if (demoClock < 0) return;
-    demoClock += dt;
-    if (demoClock < 0.6 + demoIndex * DEMO_GAP) return;
-    strike(NOTES.findIndex(note => note.semitone === DEMO[demoIndex]), { silent: true });
-    demoIndex += 1;
-    if (demoIndex >= DEMO.length) demoClock = -1;
+  function progress(p) {
+    scrollAngle = 0.3 * Math.sin(0.22 * 11 * p);
+    const next = Math.min(SEQUENCE.length - 1, Math.floor(p * SEQUENCE.length));
+    if (next === passage) {
+      if (env.reduced && age < REST) layFigure();
+      return;
+    }
+    if (passage >= 0) unlight(SEQUENCE[passage]);
+    passage = next;
+    const index = SEQUENCE[passage];
+    flash(index);
+    vibrate(FIGURES[index], index);
   }
 
   function update(data, t, dt) {
-    stepDemo(dt);
-    turn += (turnTarget - turn) * (1 - Math.exp(-dt * 4));
-    turnTarget *= Math.exp(-dt * 0.5);
-    const angle = turn + (env.reduced ? 0 : 0.3 * Math.sin(t * 0.22));
+    if (env.reduced) {
+      turn = turnTarget;
+    } else {
+      turn += (turnTarget - turn) * (1 - Math.exp(-dt * 4));
+      turnTarget *= Math.exp(-dt * 0.5);
+    }
+    const angle = turn + (env.reduced ? 0 : scrollAngle);
     camera.eye[0] = Math.sin(angle) * flat;
     camera.eye[2] = Math.cos(angle) * flat;
 
@@ -376,24 +507,34 @@ export default function create(env) {
     camera,
     gain: 0.5,
     update,
+    progress,
+    tap(x, y) {
+      const box = env.stage.getBoundingClientRect();
+      if (!box.width) return;
+      play(clamp(Math.floor(((x - box.left) / box.width) * NOTES.length), 0, NOTES.length - 1));
+    },
     drag(dx) {
-      turnTarget = clamp(turnTarget - dx * 0.006, -1.1, 1.1);
+      const next = clamp(turnTarget - dx * 0.006, -1.1, 1.1);
+      if (turnTarget === next) return;
+      env.interact();
+      turnTarget = next;
     },
     start() {
       dirty = true;
       if (listening) return;
       window.addEventListener("keydown", onKeydown);
+      window.addEventListener("keyup", onKeyup);
+      window.addEventListener("blur", resetKeys);
       listening = true;
     },
     stop() {
-      demoClock = -1;
+      passage = -1;
+      turn = turnTarget = 0;
+      resetKeys();
       window.removeEventListener("keydown", onKeydown);
+      window.removeEventListener("keyup", onKeyup);
+      window.removeEventListener("blur", resetKeys);
       listening = false;
-    },
-    demo() {
-      if (env.reduced) return;
-      demoClock = 0;
-      demoIndex = 0;
     },
   };
 }

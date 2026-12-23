@@ -3,6 +3,10 @@
 // Every scene owns a "cloud": a Float32Array with five numbers per particle,
 // [x, y, z, energy, tint]. The engine draws a blend of two clouds, so that the
 // same particles flow from one scene's shape into the next as the page scrolls.
+// How they travel between two shapes (a common drift, a front that sweeps across,
+// a twist, a burst) is set per passage by the page. The pointer acts on the drawn
+// picture: it lights and parts the particles, gathers them while held down, and
+// each click sends a ring through them.
 
 const STRIDE = 5;
 
@@ -17,6 +21,13 @@ uniform mat4 uViewProj;
 uniform float uMix;
 uniform float uTime;
 uniform float uSwirl;
+uniform float uStagger;
+uniform vec3 uFlow;
+uniform vec4 uSweep;
+uniform float uTwist;
+uniform float uBurst;
+uniform vec3 uCentreA;
+uniform vec3 uCentreB;
 uniform float uFocus;
 uniform float uBlur;
 uniform float uSize;
@@ -24,19 +35,35 @@ uniform float uGain;
 uniform float uAspect;
 uniform float uZoom;
 uniform vec2 uShift;
-uniform vec3 uPointer;
+uniform vec4 uPointer;
+uniform vec2 uWell;
+uniform vec4 uRipple[4];
 out float vAlpha;
 out float vTint;
 
 void main() {
   // Each particle leaves at its own moment, so a shape dissolves and reforms.
-  float m = clamp(uMix * 1.5 - aSeed.x * 0.5, 0.0, 1.0);
+  // With a sweep, those upstream leave first and a front crosses the shape. The
+  // larger the stagger, the shorter each flight and the more of both shapes
+  // stands at any moment.
+  float along = dot((aPosA - uCentreA) + (aPosB - uCentreB), uSweep.xyz) * 0.25 + 0.5;
+  float order = mix(aSeed.x, clamp(along, 0.0, 1.0), uSweep.w);
+  float m = clamp(uMix * (1.0 + uStagger) - order * uStagger, 0.0, 1.0);
   m = m * m * (3.0 - 2.0 * m);
   vec3 p = mix(aPosA, aPosB, m);
   vec2 look = mix(aLookA, aLookB, m);
 
-  // Mid-flight the particles wander, strongest halfway between the two shapes.
+  // Mid-flight the particles share a course: they turn about the vertical axis,
+  // spread from or close on the centre, drift one way together, and wander a little.
   float mid = sin(m * 3.14159265);
+  vec3 centre = mix(uCentreA, uCentreB, m);
+  vec3 arm = p - centre;
+  float angle = uTwist * mid * (0.4 + 0.9 * aSeed.z);
+  float ca = cos(angle);
+  float sa = sin(angle);
+  arm = vec3(arm.x * ca + arm.z * sa, arm.y, arm.z * ca - arm.x * sa);
+  arm += normalize(arm + vec3(1e-4)) * uBurst * mid * (0.3 + aSeed.y);
+  p = centre + arm + uFlow * mid * (0.45 + 0.9 * aSeed.y);
   vec3 turn = vec3(
     sin(aSeed.y * 6.2832 + uTime * 0.7 + p.y * 2.3),
     cos(aSeed.z * 6.2832 + uTime * 0.6 + p.z * 2.3),
@@ -49,10 +76,34 @@ void main() {
   // Lens crop and shift place the subject inside its box on the page.
   clip.xy = clip.xy * uZoom + uShift * clip.w;
 
-  // The pointer pushes nearby particles aside on screen.
-  vec2 away = (clip.xy / clip.w - uPointer.xy) * vec2(uAspect, 1.0);
-  float push = uPointer.z * exp(-dot(away, away) / 0.014);
-  clip.xy += normalize(away + vec2(1e-5)) * vec2(1.0 / uAspect, 1.0) * push * clip.w;
+  // The pointer, on screen. Moving, it parts the particles and lights them.
+  vec2 spot = clip.xy / clip.w;
+  vec2 away = (spot - uPointer.xy) * vec2(uAspect, 1.0);
+  float gap = dot(away, away);
+  vec2 outward = away / (sqrt(gap) + 1e-5);
+  vec2 move = outward * uPointer.z * exp(-gap / 0.014);
+  float lit = uPointer.w * exp(-gap / 0.03);
+
+  // Held down, it gathers them into a turning knot.
+  float hold = uWell.x * exp(-gap / 0.1);
+  float wind = hold * uWell.y * (0.5 + aSeed.y);
+  float cw = cos(wind);
+  float sw = sin(wind);
+  vec2 wound = vec2(away.x * cw - away.y * sw, away.x * sw + away.y * cw) * (1.0 - 0.8 * hold);
+  move += wound - away;
+  lit += 0.8 * hold;
+
+  // Each click sends a ring outward through them.
+  for (int k = 0; k < 4; k += 1) {
+    vec4 ring = uRipple[k];
+    vec2 from = (spot - ring.xy) * vec2(uAspect, 1.0);
+    float reach = length(from) + 1e-5;
+    float off = (reach - ring.z) / 0.075;
+    float band = ring.w * exp(-off * off);
+    move += from / reach * band * 0.085;
+    lit += band * 1.6;
+  }
+  clip.xy += move * vec2(1.0 / uAspect, 1.0) * clip.w;
   gl_Position = clip;
 
   // Depth of field, as a lens does it: off the focal plane a particle grows and
@@ -62,7 +113,7 @@ void main() {
   float size = uSize * uZoom * (0.5 + aSeed.w) * (0.55 + 0.6 * look.x)
     * (uFocus / max(depth, 0.05)) * spread;
   gl_PointSize = clamp(size, 1.0, 72.0);
-  vAlpha = uGain * look.x / (spread * spread) * min(1.0, size * size);
+  vAlpha = uGain * look.x * (1.0 + lit) / (spread * spread) * min(1.0, size * size);
   vTint = look.y;
 }`;
 
@@ -166,8 +217,9 @@ export function createEngine(canvas, count) {
   const program = link(gl);
   const uniform = {};
   for (const name of [
-    "uViewProj", "uMix", "uTime", "uSwirl", "uFocus", "uBlur", "uSize", "uGain",
-    "uAspect", "uZoom", "uShift", "uPointer", "uBase", "uAccent",
+    "uViewProj", "uMix", "uTime", "uSwirl", "uStagger", "uFlow", "uSweep", "uTwist", "uBurst",
+    "uCentreA", "uCentreB", "uFocus", "uBlur", "uSize", "uGain", "uAspect", "uZoom",
+    "uShift", "uPointer", "uWell", "uRipple[0]", "uBase", "uAccent",
   ]) {
     uniform[name] = gl.getUniformLocation(program, name);
   }
@@ -219,6 +271,9 @@ export function createEngine(canvas, count) {
   let ratio = 1;
   let viewProj = new Float32Array(16);
   let lens = { zoom: 1, shift: [0, 0] };
+  // The camera of the last frame, kept for ray(): eye, axes, and half-view tangents.
+  const view = { eye: [0, 0, 3.4], right: [1, 0, 0], up: [0, 1, 0], back: [0, 0, 1], tanX: 0.5, tanY: 0.33 };
+  const STILL = new Float32Array(16);
 
   function resize() {
     ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -248,13 +303,24 @@ export function createEngine(canvas, count) {
     gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 0, 0);
   }
 
-  // frame: { a, b, mix, eye, target, fov, focus, blur, zoom, shift, pointer,
-  //          base, accent, swirl, gain, size, time }
+  // frame: { a, b, mix, eye, target, fov, focus, blur, zoom, shift, base, accent,
+  //          gain, size, time,
+  //          swirl, stagger, flow [x, y, z], sweep [x, y, z, amount], twist, burst,
+  //          centreA, centreB        how the particles travel between the two shapes
+  //          pointer [x, y, push, light], well [strength, turn],
+  //          ripples Float32Array(16) of [x, y, radius, strength] }
   function render(frame) {
     resize();
     const aspect = width / height;
-    viewProj = multiply(perspective(frame.fov, aspect, 0.05, 60), lookAt(frame.eye, frame.target));
+    const camera = lookAt(frame.eye, frame.target);
+    viewProj = multiply(perspective(frame.fov, aspect, 0.05, 60), camera);
     lens = { zoom: frame.zoom, shift: frame.shift };
+    view.eye = [frame.eye[0], frame.eye[1], frame.eye[2]];
+    view.right = [camera[0], camera[4], camera[8]];
+    view.up = [camera[1], camera[5], camera[9]];
+    view.back = [camera[2], camera[6], camera[10]];
+    view.tanY = Math.tan((frame.fov * Math.PI) / 360);
+    view.tanX = view.tanY * aspect;
 
     gl.viewport(0, 0, width, height);
     gl.clearColor(0, 0, 0, 0);
@@ -276,23 +342,41 @@ export function createEngine(canvas, count) {
     gl.uniform3fv(uniform.uBase, frame.base);
     gl.uniform3fv(uniform.uAccent, frame.accent);
 
-    // Dust: never cropped, shifted or pushed.
+    // Dust: never cropped, shifted or touched by the pointer.
     gl.uniform1f(uniform.uMix, 0);
     gl.uniform1f(uniform.uSwirl, 0);
+    gl.uniform1f(uniform.uStagger, 0.5);
+    gl.uniform3f(uniform.uFlow, 0, 0, 0);
+    gl.uniform4f(uniform.uSweep, 0, 0, 0, 0);
+    gl.uniform1f(uniform.uTwist, 0);
+    gl.uniform1f(uniform.uBurst, 0);
     gl.uniform1f(uniform.uGain, 0.4);
     gl.uniform1f(uniform.uZoom, 1);
     gl.uniform2f(uniform.uShift, 0, 0);
-    gl.uniform3f(uniform.uPointer, 0, 0, 0);
+    gl.uniform4f(uniform.uPointer, 0, 0, 0, 0);
+    gl.uniform2f(uniform.uWell, 0, 0);
+    gl.uniform4fv(uniform["uRipple[0]"], STILL);
     bind(dust, dust, dustSeeds);
     gl.drawArrays(gl.POINTS, 0, DUST);
 
+    const flow = frame.flow || STILL;
+    const sweep = frame.sweep || STILL;
     gl.uniform1f(uniform.uMix, frame.mix);
     gl.uniform1f(uniform.uSize, size * (frame.size || 1));
     gl.uniform1f(uniform.uSwirl, frame.swirl);
+    gl.uniform1f(uniform.uStagger, frame.stagger === undefined ? 0.5 : frame.stagger);
+    gl.uniform3f(uniform.uFlow, flow[0], flow[1], flow[2]);
+    gl.uniform4f(uniform.uSweep, sweep[0], sweep[1], sweep[2], sweep[3]);
+    gl.uniform1f(uniform.uTwist, frame.twist || 0);
+    gl.uniform1f(uniform.uBurst, frame.burst || 0);
+    gl.uniform3fv(uniform.uCentreA, frame.centreA || STILL.subarray(0, 3));
+    gl.uniform3fv(uniform.uCentreB, frame.centreB || STILL.subarray(0, 3));
     gl.uniform1f(uniform.uGain, frame.gain * Math.sqrt(fewer));
     gl.uniform1f(uniform.uZoom, frame.zoom);
     gl.uniform2f(uniform.uShift, frame.shift[0], frame.shift[1]);
-    gl.uniform3f(uniform.uPointer, frame.pointer[0], frame.pointer[1], frame.pointer[2]);
+    gl.uniform4f(uniform.uPointer, frame.pointer[0], frame.pointer[1], frame.pointer[2], frame.pointer[3] || 0);
+    gl.uniform2f(uniform.uWell, frame.well ? frame.well[0] : 0, frame.well ? frame.well[1] : 0);
+    gl.uniform4fv(uniform["uRipple[0]"], frame.ripples || STILL);
     bind(frame.a, frame.b, seeds);
     gl.drawArrays(gl.POINTS, 0, count);
     gl.bindVertexArray(null);
@@ -311,11 +395,21 @@ export function createEngine(canvas, count) {
     };
   }
 
+  // The reverse of project: the ray through a window point, { origin, direction }.
+  function ray(x, y) {
+    const nx = ((x / canvas.clientWidth) * 2 - 1 - lens.shift[0]) / lens.zoom * view.tanX;
+    const ny = (1 - (y / canvas.clientHeight) * 2 - lens.shift[1]) / lens.zoom * view.tanY;
+    const d = [0, 0, 0];
+    for (let k = 0; k < 3; k += 1) d[k] = view.right[k] * nx + view.up[k] * ny - view.back[k];
+    const length = Math.hypot(d[0], d[1], d[2]) || 1;
+    return { origin: view.eye.slice(), direction: [d[0] / length, d[1] / length, d[2] / length] };
+  }
+
   // Waits for the GPU to finish the frame. Only for measuring.
   function finish() {
     gl.finish();
   }
 
   resize();
-  return { count, createCloud, upload, render, project, finish };
+  return { count, createCloud, upload, render, project, ray, finish };
 }

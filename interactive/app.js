@@ -1,24 +1,41 @@
 // Interactive introduction: one particle space behind the page, one shape per scene.
 //
-// Each <section class="scene" data-scene="name"> is given its shape by
-// scenes/name.js, which exports default function create(env) and returns a formation:
+// The page is one long take. Each <section class="scene"> holds a .pin that stays in
+// the window while the page scrolls on through the scene (its "hold"), and that
+// scroll drives the scene's own story. Between two holds the particles travel from
+// one shape to the next and a single line of text bridges the two. Playing the
+// introduction is a steady scroll, so playing and scrolling are the same film.
+//
+// Each scene is given its shape by scenes/<data-scene>.js, which exports default
+// function create(env) and returns a formation:
 //
 //   camera   { eye, target, fov, focus?, blur? }   may be changed every frame
 //   fill     true for a landscape that should not be fitted to the stage box
-//   centreX, centreY   with fill: where the view centre sits in the window when the
-//            section is at the top, as fractions of its width and height
-//            (default 0.5); may be functions of (width, height)
-//   belowCaption       with fill, on narrow screens: keep the view centre at least
-//            this fraction of the window height below the top of the stage box
+//   centreX, centreY   with fill: where the view centre sits in the window, as
+//            fractions of its width and height (default 0.5); may be functions of
+//            (width, height)
 //   size     optional particle size multiplier, default 1
 //   palette  optional { base: [r, g, b], accent: [r, g, b] }
 //   gain     optional brightness, default 0.5
 //   update(data, t, dt)   write [x, y, z, energy, tint] per particle; return true if
 //                         anything changed (the engine then sends it to the GPU)
-//   drag(dx, dy)          optional, the visitor dragged on the stage (CSS pixels)
+//   progress(p)           optional. p in [0, 1]: how far the page has scrolled
+//                         through the scene. Called every frame the scene is on
+//                         screen until the visitor takes hold of it. What the scene
+//                         shows must depend on p alone; it must not call interact().
+//   drag(dx, dy)          optional, the visitor dragged on the stage (CSS pixels;
+//                         touch gives horizontal drags only)
+//   tap(x, y)             optional, the visitor clicked or tapped the stage without
+//                         dragging; window coordinates in CSS pixels
 //   start(), stop()       optional, the scene came on or went off screen
-//   demo()                optional, the introduction is playing by itself and has
-//                         just arrived here: move for a few seconds without input
+//
+// env given to create():
+//   count, stage, reduced, playing
+//   interact()            the visitor has taken hold: pauses playback, and progress
+//                         is not called again until the scene has left the screen
+//   taken                 true while that is so
+//   project(x, y, z)      world point to { x, y, visible } in window CSS pixels
+//   ray(x, y)             the reverse: { origin, direction } through a window point
 //
 // The subject should fit a sphere of radius 1 around camera.target.
 
@@ -33,24 +50,61 @@ const smooth = (lo, hi, value) => {
   return t * t * (3 - 2 * t);
 };
 
-const scenes = [...document.querySelectorAll(".scene")].map((el, index) => ({
-  el,
-  index,
-  id: el.id,
-  module: el.dataset.scene || null,
-  title: el.dataset.title || el.id,
-  seconds: Number(el.dataset.seconds) || 10,
-  stage: el.querySelector(".stage"),
-  formation: null,
-  cloud: null,
-  live: false,
-  top: 0,
-  centre: [0, 0],
-  zoom: 1,
-}));
+const HOLD = 0.1; // window heights of hold for every second of a scene's length
+const PASSAGE = 3; // seconds from one scene to the next when the introduction plays
+const NARROW = 960; // below this width the caption lies over the stage
+
+// How the particles travel from each scene to the one after it. flow: a drift they
+// share in mid-flight. sweep: [x, y, z, amount], a front that crosses the shape (a
+// direction of length 2 when only one of the two shapes has any extent along it), the
+// particles at the low end of that direction leaving first. twist: a turn about the
+// vertical axis, in radians. burst: outward (or, negative, inward) from the centre.
+// stagger: how spread out the departures are; the larger, the more of both shapes
+// stands at any one moment.
+const PASSAGES = {
+  hello: { flow: [0, -0.34, 0.2], sweep: [0, 2, 0, 0.8], twist: 0, burst: 0, swirl: 0.16, stagger: 1.7 }, // pours down like sand
+  music: { flow: [0.6, 0.24, 0], sweep: [1, 0, 0, 0.8], twist: 0, burst: 0, swirl: 0.2, stagger: 1.7 }, // blown away by the wind
+  flight: { flow: [0.3, -0.36, 0], sweep: [1, 0, 0, 0.6], twist: 0, burst: 0, swirl: 0.2, stagger: 1.5 }, // comes down to the water
+  sea: { flow: [0, 0.5, 0], sweep: [1, 0, 0, 0.3], twist: 0.8, burst: 0, swirl: 0.14, stagger: 1.5 }, // rises and sets into a solid
+  mathematics: { flow: [0, 0.1, 0], sweep: [0, 1, 0, 0.5], twist: 2.2, burst: 0, swirl: 0.1, stagger: 1.2 }, // twists into a band
+  wrong: { flow: [0, 0, 0], sweep: [0, 0, 0, 0], twist: 0.4, burst: 0.6, swirl: 0.16, stagger: 1.2 }, // breaks into points
+  people: { flow: [0, 0, 0], sweep: [0, 0, 0, 0], twist: 1.4, burst: -0.3, swirl: 0.14, stagger: 1.2 }, // gathers onto a sphere
+  places: { flow: [0, -0.16, 0], sweep: [0, 1, 0, 0.5], twist: -2.6, burst: 0, swirl: 0.14, stagger: 1.4 }, // unwinds into a spiral
+};
+const PLAIN = { flow: [0, 0, 0], sweep: [0, 0, 0, 0], twist: 0, burst: 0, swirl: 0.55, stagger: 0.5 };
+
+const scenes = [...document.querySelectorAll(".scene")].map((el, index) => {
+  const line = el.querySelector(".bridge");
+  return {
+    el,
+    index,
+    id: el.id,
+    module: el.dataset.scene || null,
+    title: el.dataset.title || el.id,
+    seconds: Number(el.dataset.seconds) || 10,
+    pin: el.querySelector(".pin"),
+    stage: el.querySelector(".stage"),
+    bridge: line ? line.textContent.trim() : "",
+    // On a narrow screen the words come first and then give way to the stage.
+    phased: !el.classList.contains("layout-close"),
+    formation: null,
+    cloud: null,
+    env: null,
+    live: false,
+    taken: false,
+    top: 0, // where the section starts on the page
+    hold: 0, // how far the page scrolls while the scene is pinned
+    y0: 0, // scroll position at which the pin takes hold
+    y1: 0, // and at which it lets go
+    t0: 0, // when the scene starts in the film, in seconds
+    things: 1, // 0 while the words are up on a narrow screen, 1 once the stage has taken over
+    reading: { x: 0, y: 0, zoom: 1 }, // where the subject sits in the pin in either state
+    staged: { x: 0, y: 0, zoom: 1 },
+  };
+});
 
 const total = scenes.reduce((sum, s) => sum + s.seconds, 0);
-const state = { playing: false, t: 0, active: 0, finished: false, travelling: false };
+const state = { playing: false, time: 0, active: 0, finished: false };
 
 // ---------- Particle space ----------
 
@@ -70,7 +124,8 @@ const blank = engine ? engine.createCloud() : null;
 if (engine) engine.upload(blank);
 
 function envFor(scene) {
-  return {
+  if (scene.env) return scene.env;
+  scene.env = {
     count: engine.count,
     stage: scene.stage,
     // True when the visitor asked for reduced motion: hold still, move only on input.
@@ -81,13 +136,19 @@ function envFor(scene) {
     get playing() {
       return state.playing;
     },
-    // Call when the visitor starts handling the scene. Pauses playback.
+    // True once the visitor has taken hold of the scene, until it leaves the screen.
+    get taken() {
+      return scene.taken;
+    },
+    // Call when the visitor starts handling the scene.
     interact() {
+      scene.taken = true;
       if (state.playing) pause("Paused. Press play to carry on.");
     },
-    // World point to CSS pixels in the window: { x, y, visible }.
     project: (x, y, z) => engine.project(x, y, z),
+    ray: (x, y) => engine.ray(x, y),
   };
+  return scene.env;
 }
 
 function loadScene(scene) {
@@ -96,6 +157,7 @@ function loadScene(scene) {
     .then(mod => {
       scene.cloud = engine.createCloud();
       scene.formation = mod.default(envFor(scene));
+      if (scene.formation.drag) scene.stage.classList.add("can-drag");
       measure();
     })
     .catch(error => {
@@ -104,77 +166,198 @@ function loadScene(scene) {
     });
 }
 
-// Where each stage box sits on the page, and how much of the window it fills.
+// ---------- Layout: where the pins hold, and where each subject sits ----------
+
+const measured = { vw: 0, vh: 0, base: 0 };
+const isNarrow = () => window.innerWidth < NARROW;
+
 function measure() {
+  const vw = window.innerWidth;
   const vh = window.innerHeight;
+  // Holds keep their length while a phone's address bar comes and goes.
+  if (vw !== measured.vw || Math.abs(vh - measured.base) > 160) measured.base = vh;
+  measured.vw = vw;
+  if (vh !== measured.vh) {
+    measured.vh = vh;
+    document.documentElement.style.setProperty("--win", `${vh}px`);
+  }
   scenes.forEach(scene => {
-    const rect = scene.el.getBoundingClientRect();
-    scene.top = rect.top + window.scrollY;
-    if (!scene.stage) {
-      scene.centre = [window.innerWidth / 2, scene.top + vh / 2];
-      scene.zoom = 1;
+    const hold = Math.round(scene.seconds * HOLD * measured.base);
+    if (hold === scene.hold) return;
+    scene.hold = hold;
+    scene.el.style.setProperty("--hold", `${hold}px`);
+  });
+
+  const scroll = window.scrollY;
+  const narrow = isNarrow();
+  let t = 0;
+  scenes.forEach(scene => {
+    scene.t0 = t;
+    t += scene.seconds;
+    scene.top = scene.el.getBoundingClientRect().top + scroll;
+    scene.y0 = scene.top;
+    scene.y1 = scene.top + scene.hold;
+
+    const pin = scene.pin.getBoundingClientRect();
+    const box = scene.stage.getBoundingClientRect();
+    const formation = scene.formation;
+    if (formation && formation.fill) {
+      const at = value => (typeof value === "function" ? value(vw, vh) : value === undefined ? 0.5 : value);
+      scene.reading = scene.staged = { x: vw * at(formation.centreX), y: vh * at(formation.centreY), zoom: 1 };
       return;
     }
-    const box = scene.stage.getBoundingClientRect();
     const controls = scene.stage.querySelector(".scene-ui, .keys");
     const reserved = controls ? controls.getBoundingClientRect().height + 40 : 0;
     const free = Math.max(140, Math.min(box.height, vh) - reserved);
-    const fill = Boolean(scene.formation && scene.formation.fill);
-    if (fill) {
-      const vw = window.innerWidth;
-      const at = value => (typeof value === "function" ? value(vw, vh) : value === undefined ? 0.5 : value);
-      let down = vh * at(scene.formation.centreY);
-      if (vw < 960 && scene.formation.belowCaption !== undefined) {
-        down = Math.max(down, box.top - rect.top + vh * scene.formation.belowCaption);
-      }
-      scene.centre = [vw * at(scene.formation.centreX), scene.top + down];
-      scene.zoom = 1;
-      return;
-    }
-    scene.centre = [box.left + box.width / 2, box.top + window.scrollY + free / 2];
-    scene.zoom = clamp(Math.min(box.width, free) / vh, 0.28, 1);
+    const fit = (from, height) => ({
+      x: box.left + box.width / 2,
+      y: box.top - pin.top + from + height / 2,
+      zoom: clamp(Math.min(box.width, height) / vh, 0.28, 1),
+    });
+    scene.staged = fit(0, free);
+    // Under the words, the subject waits lower down and smaller.
+    scene.reading = narrow && scene.phased ? fit(free * 0.36, free * 0.64) : scene.staged;
   });
 }
 
-// Which two scenes the page is between, and how far along.
+// Which two scenes the page is between, how far along, and how far through the
+// hold of the first.
 function currentView() {
   const y = window.scrollY;
   let i = 0;
-  while (i < scenes.length - 1 && y >= scenes[i + 1].top) i += 1;
-  if (i === scenes.length - 1) return { a: i, b: i, mix: 0, u: 0 };
-  const u = clamp((y - scenes[i].top) / (scenes[i + 1].top - scenes[i].top), 0, 1);
-  return { a: i, b: i + 1, mix: smooth(0.1, 0.9, u), u };
+  while (i < scenes.length - 1 && y >= scenes[i + 1].y0) i += 1;
+  const scene = scenes[i];
+  if (i === scenes.length - 1 || y <= scene.y1) {
+    return { a: i, b: i, mix: 0, u: 0, p: clamp((y - scene.y0) / Math.max(1, scene.hold), 0, 1) };
+  }
+  const u = clamp((y - scene.y1) / Math.max(1, scenes[i + 1].y0 - scene.y1), 0, 1);
+  return { a: i, b: i + 1, mix: smooth(0.08, 0.92, u), u, p: 1 };
 }
 
-const pointer = { x: 0, y: 0, force: 0, target: 0, lookX: 0, lookY: 0, moved: 0 };
+// Top of a scene's pin in the window.
+function pinTop(scene, y) {
+  if (y < scene.y0) return scene.y0 - y;
+  if (y > scene.y1) return scene.y1 - y;
+  return 0;
+}
+
+// ---------- The film: scroll position against time ----------
+
+const holdSeconds = scene => (scene.index === scenes.length - 1 ? scene.seconds : scene.seconds - PASSAGE);
+
+function yAt(time) {
+  let i = scenes.length - 1;
+  while (i > 0 && time < scenes[i].t0) i -= 1;
+  const scene = scenes[i];
+  const tau = time - scene.t0;
+  const held = holdSeconds(scene);
+  if (tau <= held || i === scenes.length - 1) return scene.y0 + scene.hold * clamp(tau / held, 0, 1);
+  // Between scenes the scroll speeds up and slows again, leaving the first hold and
+  // entering the next at their own speeds (a cubic Hermite step).
+  const next = scenes[i + 1];
+  const length = next.y0 - scene.y1;
+  const x = clamp((tau - held) / PASSAGE, 0, 1);
+  const m0 = ((scene.hold / held) * PASSAGE) / length;
+  const m1 = ((next.hold / holdSeconds(next)) * PASSAGE) / length;
+  const x2 = x * x;
+  const x3 = x2 * x;
+  return scene.y1 + length * ((x3 - 2 * x2 + x) * m0 + (3 * x2 - 2 * x3) + (x3 - x2) * m1);
+}
+
+function timeAt(y) {
+  let lo = 0;
+  let hi = total;
+  for (let k = 0; k < 26; k += 1) {
+    const mid = (lo + hi) / 2;
+    if (yAt(mid) < y) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+// ---------- Pointer ----------
+
+const pointer = { x: 0, y: 0, force: 0, target: 0, lookX: 0, lookY: 0, moved: 9, well: 0, wellTarget: 0, turn: 0 };
+const ripples = new Float32Array(16);
+const rings = [0, 1, 2, 3].map(() => ({ age: 9, strength: 0 }));
+const RING_LIFE = 1.9;
+let nextRing = 0;
+
+function ring(clientX, clientY, strength) {
+  if (reduceQuery.matches) return;
+  const k = nextRing;
+  nextRing = (nextRing + 1) % rings.length;
+  ripples[k * 4] = (clientX / window.innerWidth) * 2 - 1;
+  ripples[k * 4 + 1] = 1 - (clientY / window.innerHeight) * 2;
+  rings[k].age = 0;
+  rings[k].strength = strength;
+}
+
+function stepPointer(dt) {
+  pointer.force += (pointer.target - pointer.force) * (1 - Math.exp(-dt * 6));
+  pointer.moved += dt;
+  if (pointer.moved > 1.6) pointer.target = 0;
+  pointer.lookX += (pointer.x - pointer.lookX) * (1 - Math.exp(-dt * 2.5));
+  pointer.lookY += (pointer.y - pointer.lookY) * (1 - Math.exp(-dt * 2.5));
+  const rate = pointer.wellTarget > pointer.well ? 2.6 : 7;
+  pointer.well += (pointer.wellTarget - pointer.well) * (1 - Math.exp(-dt * rate));
+  if (pointer.wellTarget > 0) pointer.turn = Math.min(7, pointer.turn + dt * 3.2);
+  else if (pointer.well < 0.01) pointer.turn = 0;
+  rings.forEach((r, k) => {
+    r.age += dt;
+    const left = Math.max(0, 1 - r.age / RING_LIFE);
+    ripples[k * 4 + 2] = 0.03 + 1.15 * r.age;
+    ripples[k * 4 + 3] = r.strength * left * left;
+  });
+}
+
+// ---------- Drawing ----------
+
 const mixed = { eye: [0, 0, 3.4], target: [0, 0, 0], base: [1, 1, 1], accent: [1, 0, 0] };
+const flow = [0, 0, 0];
+const sweep = [0, 0, 0, 0];
 let clock = 0;
 
 function setLive(scene, live) {
   if (scene.live === live || !scene.formation) return;
   scene.live = live;
   if (live && scene.formation.start) scene.formation.start();
-  if (!live && scene.formation.stop) scene.formation.stop();
+  if (!live) {
+    scene.taken = false;
+    if (scene.formation.stop) scene.formation.stop();
+  }
 }
 
-function refresh(scene, dt) {
+function refresh(scene, p, dt) {
   if (!scene.formation) return blank;
   setLive(scene, true);
+  if (scene.formation.progress && !scene.taken) scene.formation.progress(p);
   if (scene.formation.update(scene.cloud.data, clock, dt) || scene.cloud.dirty) engine.upload(scene.cloud);
   return scene.cloud;
 }
 
-function drawSpace(dt) {
-  const view = currentView();
+// How far the stage has taken over from the words (always 1 on a wide screen).
+function setThings(view) {
+  const narrow = isNarrow();
+  scenes.forEach(scene => {
+    let p = 0;
+    if (scene.index < view.a) p = 1;
+    else if (scene.index === view.a) p = view.p;
+    scene.things = narrow && scene.phased ? smooth(0.26, 0.48, p) : 1;
+  });
+}
+
+function drawSpace(view, dt) {
   const a = scenes[view.a];
   const b = scenes[view.b];
   scenes.forEach(scene => {
     if (scene !== a && scene !== b) setLive(scene, false);
   });
-  const cloudA = refresh(a, dt);
-  const cloudB = b === a ? cloudA : refresh(b, dt);
+  const cloudA = refresh(a, view.p, dt);
+  const cloudB = b === a ? cloudA : refresh(b, 0, dt);
 
   const e = view.mix;
+  const still = reduceQuery.matches;
   const camA = (a.formation && a.formation.camera) || DEFAULT_CAMERA;
   const camB = (b.formation && b.formation.camera) || DEFAULT_CAMERA;
   const palA = (a.formation && a.formation.palette) || DEFAULT_PALETTE;
@@ -187,27 +370,40 @@ function drawSpace(dt) {
   }
   const reach = d => Math.hypot(d.eye[0] - d.target[0], d.eye[1] - d.target[1], d.eye[2] - d.target[2]);
   const focus = lerp(camA.focus || reach(camA), camB.focus || reach(camB), e);
-  const gain = lerp((a.formation && a.formation.gain) || 0.5, (b.formation && b.formation.gain) || 0.5, e);
+  const brightness = scene => ((scene.formation && scene.formation.gain) || 0.5) * lerp(0.45, 1, scene.things);
+  const gain = lerp(brightness(a), brightness(b), e);
 
-  // The pointer leans the camera a little, and pushes particles while it moves.
-  pointer.force += (pointer.target - pointer.force) * (1 - Math.exp(-dt * 6));
-  pointer.moved += dt;
-  if (pointer.moved > 1.6) pointer.target = 0;
-  pointer.lookX += (pointer.x - pointer.lookX) * (1 - Math.exp(-dt * 2.5));
-  pointer.lookY += (pointer.y - pointer.lookY) * (1 - Math.exp(-dt * 2.5));
+  // The pointer leans the camera a little.
   const dx = mixed.eye[0] - mixed.target[0];
   const dz = mixed.eye[2] - mixed.target[2];
-  const yaw = reduceQuery.matches ? 0 : -pointer.lookX * 0.07;
+  const yaw = still ? 0 : -pointer.lookX * 0.07;
   mixed.eye[0] = mixed.target[0] + dx * Math.cos(yaw) + dz * Math.sin(yaw);
   mixed.eye[2] = mixed.target[2] - dx * Math.sin(yaw) + dz * Math.cos(yaw);
-  if (!reduceQuery.matches) mixed.eye[1] += pointer.lookY * 0.12;
+  if (!still) mixed.eye[1] += pointer.lookY * 0.12;
 
-  // The subject follows its box on the page, so it scrolls with the text.
+  // The subject follows its box in the pin, so it moves with the text.
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const y = window.scrollY;
-  const cx = lerp(a.centre[0], b.centre[0], e);
-  const cy = lerp(a.centre[1], b.centre[1], e) - y;
+  const spot = scene => {
+    const k = scene.things;
+    return [
+      lerp(scene.reading.x, scene.staged.x, k),
+      pinTop(scene, y) + lerp(scene.reading.y, scene.staged.y, k),
+      lerp(scene.reading.zoom, scene.staged.zoom, k),
+    ];
+  };
+  const spotA = spot(a);
+  const spotB = b === a ? spotA : spot(b);
+  const cx = lerp(spotA[0], spotB[0], e);
+  const cy = lerp(spotA[1], spotB[1], e);
+
+  const passage = still ? PLAIN : PASSAGES[a.id] || PLAIN;
+  for (let k = 0; k < 3; k += 1) {
+    flow[k] = passage.flow[k];
+    sweep[k] = passage.sweep[k];
+  }
+  sweep[3] = passage.sweep[3];
 
   engine.render({
     a: cloudA,
@@ -218,72 +414,98 @@ function drawSpace(dt) {
     fov: lerp(camA.fov, camB.fov, e),
     focus,
     blur: lerp(camA.blur === undefined ? 1 : camA.blur, camB.blur === undefined ? 1 : camB.blur, e),
-    zoom: lerp(a.zoom, b.zoom, e),
+    zoom: lerp(spotA[2], spotB[2], e),
     shift: [clamp((cx - vw / 2) / (vw / 2), -1.5, 1.5), clamp(-(cy - vh / 2) / (vh / 2), -1.6, 1.6)],
-    pointer: [pointer.x, pointer.y, pointer.force * 0.06],
     base: mixed.base,
     accent: mixed.accent,
-    swirl: reduceQuery.matches ? 0 : 0.55,
     gain,
     size: lerp((a.formation && a.formation.size) || 1, (b.formation && b.formation.size) || 1, e),
     time: clock,
+    swirl: still ? 0 : passage.swirl,
+    stagger: passage.stagger,
+    flow,
+    sweep,
+    twist: passage.twist,
+    burst: passage.burst,
+    centreA: camA.target,
+    centreB: camB.target,
+    pointer: [pointer.x, pointer.y, pointer.force * 0.07 * (1 - pointer.well), still ? 0 : pointer.force * 0.9],
+    well: [still ? 0 : pointer.well, pointer.turn],
+    ripples,
   });
-
-  const active = view.u < 0.5 ? view.a : view.b;
-  if (active !== state.active) setActive(active);
 }
 
-// Captions and controls fade as their scene scrolls away.
+// Captions and controls fade as their pin moves off, and on a narrow screen the
+// words give way to the stage part of the way through the hold.
 function fadeCaptions() {
   const vh = window.innerHeight;
   const y = window.scrollY;
   scenes.forEach(scene => {
-    const away = Math.abs(scene.top - y) / vh;
-    if (away > 1.2) {
-      if (scene.shown !== 0) {
-        scene.shown = 0;
-        scene.el.style.setProperty("--show", "0");
-      }
-      return;
+    const away = Math.abs(pinTop(scene, y)) / vh;
+    const show = away > 0.6 ? 0 : smooth(0.5, 0.12, away);
+    const words = Math.round(show * (scene.phased ? 1 - scene.things * (isNarrow() ? 1 : 0) : 1) * 100) / 100;
+    const things = Math.round(show * scene.things * 100) / 100;
+    if (words !== scene.words) {
+      scene.words = words;
+      scene.el.style.setProperty("--words", String(words));
     }
-    const show = Math.round(smooth(0.72, 0.18, away) * 100) / 100;
-    if (show === scene.shown) return;
-    scene.shown = show;
-    scene.el.style.setProperty("--show", String(show));
+    if (things !== scene.shownThings) {
+      scene.shownThings = things;
+      scene.el.style.setProperty("--things", String(things));
+    }
     scene.el.classList.toggle("is-away", show < 0.4);
+    scene.el.classList.toggle("is-reading", scene.things < 0.5);
   });
 }
 
-// ---------- Scenes and playback ----------
+// One line between two scenes, at its clearest halfway.
+let bridgeLine = null;
+let bridgeFor = -1;
+let bridgeShown = -1;
+
+function fadeBridge(view) {
+  const show = view.a === view.b ? 0 : Math.round(smooth(0.2, 0.42, view.u) * (1 - smooth(0.58, 0.8, view.u)) * 100) / 100;
+  if (show > 0 && bridgeFor !== view.a) {
+    bridgeFor = view.a;
+    bridgeLine.textContent = scenes[view.a].bridge;
+  }
+  if (show === bridgeShown) return;
+  bridgeShown = show;
+  bridgeLine.style.opacity = String(show);
+  bridgeLine.style.transform = `translateY(${((0.5 - view.u) * 28).toFixed(1)}px)`;
+}
+
+// ---------- Playback ----------
 
 function setActive(index) {
   state.active = index;
-  state.t = 0;
-  const scene = scenes[index];
   chapterButtons.forEach((button, i) => {
     if (i === index) button.setAttribute("aria-current", "true");
     else button.removeAttribute("aria-current");
   });
-  if (state.playing && scene.formation && scene.formation.demo) scene.formation.demo();
-  renderProgress();
 }
 
 let travel = null;
+let expected = 0; // where playback last put the page; anything else is the visitor scrolling
 
-// Scroll with one eased movement, so a change of scene plays like a cut in a film.
+function stopTravel() {
+  travel = null;
+  document.documentElement.classList.remove("is-travelling");
+}
+
+// Move to the start of a scene with one eased scroll.
 function goTo(index, { instant = false } = {}) {
   const target = scenes[clamp(index, 0, scenes.length - 1)];
   const from = window.scrollY;
-  const to = Math.min(target.top, document.documentElement.scrollHeight - window.innerHeight);
+  const to = Math.min(target.y0, document.documentElement.scrollHeight - window.innerHeight);
   if (instant || reduceQuery.matches || Math.abs(to - from) < 2) {
-    travel = null;
-    state.travelling = false;
+    stopTravel();
     window.scrollTo(0, to);
+    expected = window.scrollY;
     return;
   }
   const screens = Math.abs(to - from) / window.innerHeight;
-  travel = { from, to, t: 0, duration: clamp(1.5 + 0.7 * screens, 2.2, 4.5) };
-  state.travelling = true;
+  travel = { from, to, t: 0, duration: clamp(1.2 + 0.28 * screens, 1.6, 3.4) };
   document.documentElement.classList.add("is-travelling");
 }
 
@@ -293,11 +515,34 @@ function stepTravel(dt) {
   const u = clamp(travel.t / travel.duration, 0, 1);
   const eased = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
   window.scrollTo(0, lerp(travel.from, travel.to, eased));
-  if (u >= 1) {
-    travel = null;
-    state.travelling = false;
-    state.t = 0;
-    document.documentElement.classList.remove("is-travelling");
+  expected = window.scrollY;
+  if (u >= 1) stopTravel();
+}
+
+function stepPlayback(dt) {
+  const y = window.scrollY;
+  if (!state.playing || travel) {
+    state.time = timeAt(y);
+    return;
+  }
+  if (Math.abs(y - expected) > 8) {
+    pause("Paused. Press play to carry on.");
+    state.time = timeAt(y);
+    return;
+  }
+  state.time = Math.min(total, state.time + dt);
+  if (reduceQuery.matches) {
+    // Without motion the film is a set of stills: each scene halfway through its hold.
+    let i = scenes.length - 1;
+    while (i > 0 && state.time < scenes[i].t0) i -= 1;
+    window.scrollTo(0, scenes[i].y0 + scenes[i].hold * 0.5);
+  } else {
+    window.scrollTo(0, yAt(state.time));
+  }
+  expected = window.scrollY;
+  if (state.time >= total) {
+    state.finished = true;
+    pause();
   }
 }
 
@@ -346,6 +591,11 @@ function buildPlayer() {
 
   player.append(playButton, list, clockLabel, note);
   player.hidden = false;
+
+  bridgeLine = document.createElement("p");
+  bridgeLine.className = "bridge-line";
+  bridgeLine.setAttribute("aria-hidden", "true");
+  document.body.append(bridgeLine);
 }
 
 function formatTime(seconds) {
@@ -353,16 +603,17 @@ function formatTime(seconds) {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
+// The bar follows the page whether it is playing or being scrolled.
+let shownTime = -1;
+
 function renderProgress() {
-  let elapsed = 0;
+  if (Math.abs(state.time - shownTime) < 0.03) return;
+  shownTime = state.time;
   scenes.forEach((scene, i) => {
-    let p = 0;
-    if (i < state.active) p = 1;
-    else if (i === state.active) p = Math.min(1, state.t / scene.seconds);
+    const p = clamp((state.time - scene.t0) / scene.seconds, 0, 1);
     chapterButtons[i].style.setProperty("--p", p.toFixed(4));
-    elapsed += p * scene.seconds;
   });
-  clockLabel.textContent = `${formatTime(elapsed)} / ${formatTime(total)}`;
+  clockLabel.textContent = `${formatTime(state.time)} / ${formatTime(total)}`;
 }
 
 function say(message) {
@@ -372,35 +623,17 @@ function say(message) {
   noteTimer = setTimeout(() => note.classList.remove("is-on"), 2600);
 }
 
-function stepPlayback(dt) {
-  if (!state.playing || state.travelling) return;
-  const scene = scenes[state.active];
-  state.t += dt;
-  if (state.t >= scene.seconds) {
-    state.t = scene.seconds;
-    if (state.active === scenes.length - 1) {
-      state.finished = true;
-      pause();
-    } else {
-      goTo(state.active + 1);
-    }
-  }
-  renderProgress();
-}
-
 function play() {
   if (state.playing) return;
-  if (state.finished || (state.active === scenes.length - 1 && state.t >= scenes[state.active].seconds)) {
-    state.finished = false;
-    goTo(0, { instant: true });
-    state.t = 0;
-  }
+  if (state.finished || timeAt(window.scrollY) > total - 0.4) goTo(0, { instant: true });
+  state.finished = false;
+  stopTravel();
+  state.time = timeAt(window.scrollY);
+  expected = window.scrollY;
   state.playing = true;
   playButton.setAttribute("aria-pressed", "true");
   playButton.setAttribute("aria-label", "Pause the introduction");
   note.classList.remove("is-on");
-  const scene = scenes[state.active];
-  if (scene.formation && scene.formation.demo) scene.formation.demo();
 }
 
 function pause(message) {
@@ -408,11 +641,12 @@ function pause(message) {
   state.playing = false;
   playButton.setAttribute("aria-pressed", "false");
   playButton.setAttribute("aria-label", "Play the introduction");
-  renderProgress();
   if (message) say(message);
 }
 
 // ---------- Wiring ----------
+
+const CONTROLS = "button, input, a, label, select, textarea, .print, .card, .keys, .scene-ui, .player, .topbar";
 
 function wire() {
   buildPlayer();
@@ -423,50 +657,81 @@ function wire() {
     pointer.target = 1;
     pointer.moved = 0;
   });
-  window.addEventListener("pointerleave", () => {
+  document.documentElement.addEventListener("pointerleave", () => {
     pointer.target = 0;
   });
 
-  // A drag on a stage belongs to that scene. Touch keeps vertical swipes for scrolling.
-  scenes.forEach(scene => {
-    if (!scene.stage) return;
-    let grab = null;
-    scene.stage.addEventListener("pointerdown", event => {
-      if (event.target.closest("button, input, a, label, .print")) return;
-      if (!scene.formation || !scene.formation.drag || event.button !== 0) return;
-      grab = { id: event.pointerId, x: event.clientX, y: event.clientY, touch: event.pointerType === "touch", on: false };
-    });
-    scene.stage.addEventListener("pointermove", event => {
-      if (!grab || event.pointerId !== grab.id) return;
-      const dx = event.clientX - grab.x;
-      const dy = event.clientY - grab.y;
-      if (!grab.on) {
-        if (grab.touch && Math.abs(dx) <= Math.abs(dy)) return;
-        if (Math.hypot(dx, dy) < 3) return;
-        grab.on = true;
-        scene.stage.setPointerCapture(event.pointerId);
-        envFor(scene).interact();
-      }
-      scene.formation.drag(dx, grab.touch ? 0 : dy);
-      grab.x = event.clientX;
-      grab.y = event.clientY;
-    });
-    const release = event => {
-      if (grab && event.pointerId === grab.id) grab = null;
-    };
-    scene.stage.addEventListener("pointerup", release);
-    scene.stage.addEventListener("pointercancel", release);
-  });
-
-  // A wheel, touch or key press during an eased scroll hands control back to the visitor.
-  const interrupt = () => {
-    if (!travel) return;
-    travel = null;
-    state.travelling = false;
-    document.documentElement.classList.remove("is-travelling");
+  // A press anywhere acts on the particles: a click sends a ring through them and
+  // holding gathers them. On the stage of the scene in view, a drag belongs to that
+  // scene and a click is also handed to it. Touch keeps vertical swipes for scrolling.
+  let press = null;
+  const onStage = (scene, x, y) => {
+    if (!scene.formation || scene.el.classList.contains("is-away") || scene.things < 0.5) return false;
+    const box = scene.stage.getBoundingClientRect();
+    return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
   };
-  window.addEventListener("wheel", interrupt, { passive: true });
-  window.addEventListener("touchstart", interrupt, { passive: true });
+  const release = () => {
+    if (press && press.drag) press.scene.stage.classList.remove("is-grabbed");
+    press = null;
+    pointer.wellTarget = 0;
+  };
+
+  window.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || event.target.closest(CONTROLS)) return;
+    release();
+    const scene = scenes[state.active];
+    const touch = event.pointerType === "touch";
+    press = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      far: 0,
+      at: performance.now(),
+      touch,
+      scene: !event.target.closest(".caption") && onStage(scene, event.clientX, event.clientY) ? scene : null,
+      drag: false,
+      well: !touch && !event.target.closest(".caption"),
+    };
+  });
+  window.addEventListener("pointermove", event => {
+    if (!press || event.pointerId !== press.id) return;
+    const dx = event.clientX - press.x;
+    const dy = event.clientY - press.y;
+    if (!press.drag) {
+      press.far = Math.max(press.far, Math.hypot(dx, dy));
+      if (press.far < 4) return;
+      const formation = press.scene && press.scene.formation;
+      if (!formation || !formation.drag || (press.touch && Math.abs(dx) <= Math.abs(dy))) return;
+      press.drag = true;
+      pointer.wellTarget = 0;
+      press.scene.stage.classList.add("is-grabbed");
+      try {
+        press.scene.stage.setPointerCapture(event.pointerId);
+      } catch (error) {
+        // The pointer has already gone; the drag simply ends with it.
+      }
+      if (state.playing) pause("Paused. Press play to carry on.");
+    }
+    press.scene.formation.drag(dx, press.touch ? 0 : dy);
+    press.x = event.clientX;
+    press.y = event.clientY;
+  });
+  window.addEventListener("pointerup", event => {
+    if (!press || event.pointerId !== press.id) return;
+    const held = (performance.now() - press.at) / 1000;
+    if (!press.drag && press.far < 8) {
+      ring(event.clientX, event.clientY, 1 + 1.4 * pointer.well);
+      const formation = press.scene && press.scene.formation;
+      if (formation && formation.tap && held < 0.6) formation.tap(event.clientX, event.clientY);
+    }
+    release();
+  });
+  window.addEventListener("pointercancel", release);
+
+  // Wheel, touch and keys belong to the visitor: they end an eased scroll, and a
+  // scroll of their own pauses playback (stepPlayback notices the page has moved).
+  window.addEventListener("wheel", stopTravel, { passive: true });
+  window.addEventListener("touchstart", stopTravel, { passive: true });
 
   document.addEventListener("click", event => {
     const replay = event.target.closest('[data-action="replay"]');
@@ -488,16 +753,29 @@ function wire() {
     } else if (event.key === "ArrowRight") {
       goTo(state.active + 1);
     } else if (event.key === "ArrowLeft") {
-      goTo(state.active - 1);
+      // Back to the start of this scene, or from there to the one before.
+      const here = scenes[state.active];
+      goTo(window.scrollY > here.y0 + 0.15 * here.hold ? state.active : state.active - 1);
     }
   });
 
   window.addEventListener("resize", measure);
   new ResizeObserver(measure).observe(document.querySelector("#film"));
 
-  // Add ?stats to the address to record what a frame costs in window.__introStats.
+  // The well grows only while the press is held still.
+  const stepPress = () => {
+    if (!press || press.drag || !press.well) return;
+    if (press.far < 8 && performance.now() - press.at > 220) pointer.wellTarget = 1;
+    else if (press.far >= 8) pointer.wellTarget = 0;
+  };
+
+  // Add ?stats to the address to record what a frame costs in window.__introStats,
+  // and to reach the page's own state from the console as window.__intro.
   const stats = new URLSearchParams(window.location.search).has("stats") ? { frames: 0, cpu: 0, gpu: 0 } : null;
-  if (stats) window.__introStats = stats;
+  if (stats) {
+    window.__introStats = stats;
+    window.__intro = { scenes, state, pointer, yAt, timeAt, goTo, play, pause, currentView, ring };
+  }
 
   let last = performance.now();
   const frame = now => {
@@ -509,21 +787,24 @@ function wire() {
     if (!reduceQuery.matches) clock += dt;
     stepTravel(real);
     stepPlayback(real);
+    stepPress();
+    stepPointer(dt);
+    const view = currentView();
+    setThings(view);
     if (engine && stats) {
       const before = performance.now();
-      drawSpace(dt);
+      drawSpace(view, dt);
       const drawn = performance.now();
       engine.finish();
       stats.frames += 1;
       stats.cpu += (drawn - before - stats.cpu) / Math.min(stats.frames, 30);
       stats.gpu += (performance.now() - drawn - stats.gpu) / Math.min(stats.frames, 30);
-    } else if (engine) drawSpace(dt);
-    else {
-      const view = currentView();
-      const active = view.u < 0.5 ? view.a : view.b;
-      if (active !== state.active) setActive(active);
-    }
+    } else if (engine) drawSpace(view, dt);
+    const active = view.u < 0.5 ? view.a : view.b;
+    if (active !== state.active) setActive(active);
     fadeCaptions();
+    fadeBridge(view);
+    renderProgress();
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

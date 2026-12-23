@@ -201,6 +201,7 @@ export default function create(env) {
       position: fixed; top: 0; left: 0; pointer-events: none; white-space: nowrap;
       font-size: 14px; color: var(--paper); text-shadow: 0 0 3px var(--ink), 0 0 8px var(--ink);
     }
+    .places-globe .city-preview { font-size: 12px; }
     @media (max-width: 720px) {
       .places-globe.stage { min-height: max(50svh, 200px + 28vh); }
       .places-globe .scene-ui { min-height: 176px; gap: var(--s-2); }
@@ -222,8 +223,12 @@ export default function create(env) {
   tag.className = "city-label";
   tag.setAttribute("aria-hidden", "true");
   tag.hidden = true;
+  const preview = document.createElement("span");
+  preview.className = "city-label city-preview";
+  preview.setAttribute("aria-hidden", "true");
+  preview.hidden = true;
   env.stage.classList.add("places-globe");
-  env.stage.append(style, ui, tag);
+  env.stage.append(style, ui, tag, preview);
   const slider = ui.querySelector("input");
   const label = ui.querySelector(".readout-label");
   const value = ui.querySelector(".readout-value");
@@ -235,7 +240,9 @@ export default function create(env) {
   let speed = 0;
   let held = false;
   let idle = 0;
-  let demoClock = -1;
+  let active = true;
+  let mouseX = null;
+  let mouseY = null;
   let time = 0;
   let buffer = null;
   let shown = null;
@@ -249,50 +256,41 @@ export default function create(env) {
     slider.setAttribute("aria-valuetext", `${label.textContent}, ${current.city}, ${current.note}`);
     const delta = current.angle - angle;
     const distance = Math.atan2(Math.sin(delta), Math.cos(delta));
-    turn = { start: angle, distance, elapsed: 0, duration: demoClock >= 0 ? 0.54 : 0.82 };
+    turn = { start: angle, distance, elapsed: 0 };
     speed = idle = 0;
   }
 
-  function interact() {
-    demoClock = -1;
-    turn = null;
-    speed = idle = 0;
+  function choose(index) {
     env.interact();
+    select(index);
   }
 
-  env.stage.addEventListener("pointerdown", event => {
-    interact();
-    if (event.target === slider) select(Number(slider.value) - 1);
-  });
   env.stage.addEventListener("gotpointercapture", () => (held = true));
   env.stage.addEventListener("lostpointercapture", () => (held = false));
-  slider.addEventListener("keydown", () => {
-    if (demoClock >= 0) interact();
+  env.stage.addEventListener("pointermove", event => {
+    if (!active || event.pointerType !== "mouse") return;
+    if (event.target && event.target !== env.stage) return clearHover();
+    mouseX = event.clientX;
+    mouseY = event.clientY;
+    hover();
   });
-  slider.addEventListener("input", () => {
-    interact();
-    select(Number(slider.value) - 1);
+  env.stage.addEventListener("pointerleave", event => {
+    if (event.pointerType === "mouse") clearHover();
   });
+  slider.addEventListener("input", () => choose(Number(slider.value) - 1));
   select(0);
 
   function orbit(dt) {
-    if (env.reduced || !env.playing) demoClock = -1;
-    if (demoClock >= 0) {
-      demoClock += dt;
-      const index = Math.floor(demoClock / 0.7);
-      if (index >= STOPS.length) demoClock = -1;
-      else if (current !== STOPS[index]) select(index);
-    }
     if (env.reduced) {
       if (turn) angle = current.angle;
       turn = null;
       speed = 0;
     } else if (turn) {
       turn.elapsed += dt;
-      const u = Math.min(1, turn.elapsed / turn.duration);
-      angle = turn.start + turn.distance * u * u * (3 - 2 * u);
+      const u = Math.min(1, turn.elapsed / 0.82);
+      angle = u === 1 ? current.angle : turn.start + turn.distance * u * u * (3 - 2 * u);
       if (u === 1) turn = null;
-    } else {
+    } else if (env.taken) {
       idle += dt;
       const drift = !held && idle > 2 ? -0.032 : 0;
       speed += (drift - speed) * (1 - Math.exp(-5 * dt));
@@ -304,24 +302,66 @@ export default function create(env) {
   }
   orbit(0);
 
-  function placeLabel() {
-    const [x, y, z] = current.normal;
+  function projectStop(stop) {
+    const [x, y, z] = stop.normal;
     const eye = camera.eye;
     const facing = x * eye[0] + y * eye[1] + z * eye[2];
+    if (facing <= CITY) return null;
     const p = env.project(CITY * x, CITY * y, CITY * z);
-    tag.hidden = !p.visible || facing <= CITY;
-    if (tag.hidden) return;
-    // Swing the name below the marker to change sides near the right edge.
+    return p.visible ? p : null;
+  }
+
+  function pick(x, y) {
+    let best = 30 * 30;
+    let index = -1;
+    for (let i = 0; i < STOPS.length; i += 1) {
+      const p = projectStop(STOPS[i]);
+      if (!p) continue;
+      const distance = (p.x - x) ** 2 + (p.y - y) ** 2;
+      if (distance > best) continue;
+      best = distance;
+      index = i;
+    }
+    return index;
+  }
+
+  function placeLabel(el, p) {
+    el.hidden = !p;
+    if (!p) return;
+    // Swing the names to the left near the right edge, preview above the marker.
     const side = Math.max(-1, Math.min(1, 1 + (env.project(0, 0, 0).x - p.x) / 72));
     const dx = 14 * side;
-    const dy = 23 - 11 * side * side;
-    tag.style.transform = `translate(${p.x + dx}px, ${p.y + dy}px) translate(${50 * (side - 1)}%, -50%)`;
+    const dy = (el === preview ? -1 : 1) * (23 - 11 * side * side);
+    el.style.transform = `translate(${p.x + dx}px, ${p.y + dy}px) translate(${50 * (side - 1)}%, -50%)`;
+  }
+
+  function clearHover() {
+    mouseX = mouseY = null;
+    preview.hidden = true;
+    env.stage.style.cursor = "";
+  }
+
+  function hover() {
+    const stop = STOPS[pick(mouseX, mouseY)];
+    env.stage.style.cursor = stop ? "pointer" : "";
+    if (!stop || stop === current) {
+      preview.hidden = true;
+      return;
+    }
+    if (preview.textContent !== stop.city) preview.textContent = stop.city;
+    placeLabel(preview, projectStop(stop));
+  }
+
+  function placeLabels() {
+    if (!active) return;
+    placeLabel(tag, projectStop(current));
+    if (mouseX !== null) hover();
   }
 
   function update(data, t, dt) {
     orbit(dt);
     // The engine updates its projection just after the formations return.
-    queueMicrotask(placeLabel);
+    queueMicrotask(placeLabels);
     const fresh = buffer !== data;
     if (fresh) {
       buffer = data;
@@ -341,24 +381,34 @@ export default function create(env) {
     camera,
     gain: 0.68,
     update,
+    progress(p) {
+      const index = Math.min(STOPS.length - 1, Math.floor(p * STOPS.length));
+      if (current !== STOPS[index]) select(index);
+    },
+    tap(x, y) {
+      const index = pick(x, y);
+      if (index >= 0) choose(index);
+    },
     drag(dx) {
-      if (demoClock >= 0 || env.playing) interact();
+      if (!dx) return;
+      env.interact();
       turn = null;
       idle = 0;
       const delta = -dx * 0.005;
       angle += delta;
       speed = env.reduced ? 0 : Math.max(-2, Math.min(2, delta * 40));
     },
+    start() {
+      active = true;
+    },
     stop() {
+      active = false;
+      clearHover();
       tag.hidden = true;
       held = false;
-      demoClock = -1;
-      speed = 0;
-    },
-    demo() {
-      if (env.reduced) return;
-      demoClock = 0;
-      select(0);
+      turn = null;
+      angle = current.angle;
+      speed = idle = 0;
     },
   };
 }
