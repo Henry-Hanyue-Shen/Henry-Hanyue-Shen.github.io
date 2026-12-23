@@ -1,9 +1,10 @@
-// Opening scene. The particles gather into the portrait from the academic page:
-// more of them, and brighter, where the photograph is lighter, set back in depth
-// where it is darker. Scrolling on walks the camera in and round to one side, so
-// the flat picture turns out to have relief. A drag turns it by hand.
+// Opening scene. The particles gather into the engraved portrait from the academic
+// page: the engraving is dark ink on pale paper, so particles gather on the ink
+// lines, brighter and set forward where the ink is heavier. Scrolling on walks the
+// camera in and round to one side, so the flat picture turns out to have relief.
+// A drag turns it by hand.
 
-const PORTRAIT = new URL("../../assets/portrait.png", import.meta.url).href;
+const PORTRAIT = new URL("../../assets/portrait-engraving-512.jpg", import.meta.url).href;
 
 export default function create(env) {
   const n = env.count;
@@ -26,7 +27,7 @@ export default function create(env) {
   }
 
   function sample(image) {
-    const size = Math.min(220, image.naturalWidth);
+    const size = Math.min(400, image.naturalWidth);
     const canvas = document.createElement("canvas");
     canvas.width = size;
     canvas.height = size;
@@ -34,10 +35,10 @@ export default function create(env) {
     ctx.drawImage(image, 0, 0, size, size);
     const pixels = ctx.getImageData(0, 0, size, size).data;
 
-    // Brightness, stretched between the photograph's dark and light ends.
+    // Ink weight (inverted brightness), stretched between the picture's ends.
     const light = new Float32Array(size * size);
     for (let i = 0; i < light.length; i += 1) {
-      light[i] = (0.2126 * pixels[i * 4] + 0.7152 * pixels[i * 4 + 1] + 0.0722 * pixels[i * 4 + 2]) / 255;
+      light[i] = 1 - (0.2126 * pixels[i * 4] + 0.7152 * pixels[i * 4 + 1] + 0.0722 * pixels[i * 4 + 2]) / 255;
     }
     const sorted = Float32Array.from(light).sort();
     const dark = sorted[Math.floor(sorted.length * 0.04)];
