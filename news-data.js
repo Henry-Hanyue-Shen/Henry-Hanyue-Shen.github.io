@@ -57,7 +57,10 @@ window.PROFILE_NEWS = [
         title: "Probabilistic Atmospheric Model for Cloud Field Prediction",
         text: "Coauthored with Xinling Liao (Lfff09).",
         inlineLinks: [{ text: "Lfff09", url: "https://github.com/Lfff09" }],
-        reference: "Paper IN13C-VR9862"
+        reference: "Paper IN13C-VR9862",
+        resources: [
+          { label: "Abstract (AGU26 meeting app)", url: "https://agu.confex.com/agu/agu26/meetingapp.cgi/Paper/2070697" }
+        ]
       }
     ]
   },
