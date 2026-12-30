@@ -66,6 +66,9 @@
     <section id="open-source" aria-labelledby="open-source-title">
       <h2 id="open-source-title">Open Source Contributions</h2>
       <ul class="software-list">
+        <li><strong><a href="https://github.com/IPADS-SAI/Mobiinfer-Android/pull/846">MobiInfer Android — duplex session-config validation</a></strong> — rejected out-of-range <code>duplex_slot_protocol</code> integers before narrowing in both server parsers, with parser regression tests. Merged PR #846.</li>
+        <li><strong><a href="https://github.com/IPADS-SAI/Mobiinfer-Android/pull/844">MobiInfer Android — MiniCPM-o Python CI coverage</a></strong> — added the MiniCPM-o converter, chat-template, duplex and adapter self-tests to the L0 regression suite and installed the missing <code>tqdm</code> CI dependency. Merged PR #844.</li>
+        <li><strong><a href="https://github.com/IPADS-SAI/Mobiinfer-Android/pull/842">MobiInfer Android — quantization tests and q1_0 alignment fix</a></strong> — aligned the TQ4_0/TQ3_0 error budgets, enabled <code>test-quantize-fns</code> in L0, and fixed the misaligned AVX2 <code>q1_0</code> load that sanitizers uncovered. Merged PR #842.</li>
         <li><strong><a href="https://github.com/IPADS-SAI/Mobiinfer-Android/pull/851">MobiInfer Android — router rounding-error audit</a></strong> — added an exact top-k rounding-stability certificate auditor for quantized MoE routers. Merged PR #851.</li>
         <li><strong><a href="https://github.com/IPADS-SAI/Mobiinfer-Android/pull/843">MobiInfer Android — model download SHA-256 verification</a></strong> — forwarded each catalog asset's SHA-256 digest into the Android downloader's integrity check. Merged PR #843.</li>
         <li><strong><a href="https://github.com/IPADS-SAI/Mobiinfer-Android/pull/845">MobiInfer Android — Windows GGUF self-test cleanup</a></strong> — fixed the MiniCPM-o adapter self-test to release the GGUF reader before temporary files are removed on Windows. Merged PR #845.</li>
