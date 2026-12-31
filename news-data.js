@@ -4,7 +4,6 @@
 // title, conferenceUrl, conferenceLabel, inlineLinks, papers, resources, accepted,
 // image ({ src: "assets/<file>.jpg", alt, caption }).
 // Set accepted: true to show the green acceptance marker on the timeline.
-// Set scheduled: true for a future official decision date (shown dashed).
 // Set preprint: true for a posted preprint (green outline triangle, top row).
 // Submission dates use the official submission deadline; acceptance dates use
 // the official notification date.
@@ -522,49 +521,6 @@ window.PROFILE_NEWS = [
       { title: "One Wing for Two Worlds: A Bio-Inspired Design for Cross-Domain Vehicles" },
       { title: "Residual Manifolds and Cloud Uncertainty: A Unified Framework for Physical System Prediction Validated in Aerodynamic Coefficient Prediction" }
     ]
-  },
-
-  // Scheduled decisions. Official notification dates for papers still under review.
-  {
-    date: "2026-12-31",
-    scheduled: true,
-    title: "NICE 2027 · Acceptance notification (scheduled)",
-    conferenceUrl: "https://niceworkshop.org/nice-2027/",
-    conferenceLabel: "Important dates",
-    text: "The official schedule gives late December 2026 or early January 2027 for acceptance decisions, without a fixed day. Decisions pending for both submissions.",
-    papers: [
-      { title: "Before Scaling, Extract: Closed-Form Readouts Recover Unused Class Information from Frozen Vision Networks" },
-      { title: "A Training-Only Latent Reaction–Diffusion Flow Improves Low-Bit Quantization on Compact CNNs" }
-    ]
-  },
-  {
-    date: "2027-02-11",
-    scheduled: true,
-    title: "OMAE 2027 · Paper acceptance notification (scheduled)",
-    conferenceUrl: "https://omae.secure-platform.com/a/page/Publication_Schedule",
-    conferenceLabel: "Publication schedule",
-    text: "Official paper acceptance notification date. The draft paper for review is due January 14, 2027.",
-    papers: [{ title: "White Sea, Calm Sea? How the Surf Zone Contributes to Camera-Based Sea State Classification" }]
-  },
-  {
-    date: "2027-01-13",
-    scheduled: true,
-    title: "IEEE ICASSP 2027 · Paper acceptance notification (scheduled)",
-    conferenceUrl: "https://2027.ieeeicassp.org/eventtype/important-dates/",
-    text: "Official paper acceptance notification date for the two ICASSP 2027 submissions. Decision pending.",
-    papers: [
-      { title: "Certifying Retained Detector Outputs under Shared Context" },
-      { title: "Endpoint Stability of Standardized Ridge Readouts" }
-    ]
-  },
-  {
-    date: "2027-03-05",
-    scheduled: true,
-    title: "ECC 2027 · Acceptance notification (scheduled)",
-    conferenceUrl: "https://ecc27.euca-ecc.org/",
-    conferenceLabel: "Conference website",
-    text: "Official acceptance notification date for the ECC 2027 submission. Decision pending.",
-    papers: [{ title: "Admission and Delay of Hypersonic Vehicles in a Mixed Air Transportation Corridor" }]
   }
 ];
 

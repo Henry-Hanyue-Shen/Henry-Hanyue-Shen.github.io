@@ -319,7 +319,7 @@
     later.disabled = scroller.scrollLeft >= max - 2;
     const [a, b] = visibleRange();
     status.textContent = b === current
-      ? `Latest ${b - a + 1} of ${entries.length} · scroll left for earlier, right for scheduled decisions`
+      ? `Latest ${b - a + 1} of ${entries.length} · scroll left for earlier`
       : `${a + 1}–${b + 1} of ${entries.length} · ${entries[a].date} to ${entries[b].date}`;
     // Highlight the visible cards' time window on the overview.
     const left = (times[a] - t0) / (t1 - t0) * 100;
@@ -358,10 +358,8 @@
   // The overview strip is no longer shown: the Projects section carries the timelines.
   root.append(bar, scroller, detail);
   container.replaceChildren(root);
-  // Open with the latest past update as the rightmost card; scheduled future
-  // decisions sit just beyond it on the right.
+  // Open with the latest update as the rightmost card.
   let current = entries.length - 1;
-  while (current > 0 && entries[current].scheduled === true) current -= 1;
   const currentItem = cards[current].parentElement;
   scroller.style.scrollBehavior = 'auto';
   scroller.scrollLeft = Math.max(0, currentItem.offsetLeft + currentItem.offsetWidth - scroller.clientWidth);
